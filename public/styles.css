@@ -504,6 +504,24 @@ body::after {
     .ceremony__center, .ceremony__top, .ceremony__nominee, .ceremony__value, .ceremony__badge { animation: none; transition: none; }
 }
 
+/* ── Rules: public/rules.md set as a single readable column ── */
+.rules { max-width: 720px; margin: 0 auto; line-height: 1.65; }
+.rules h1 { margin: 0 0 0.75rem; font-family: var(--serif); font-size: 3rem; font-weight: 600; line-height: 1.05; }
+.rules h1 + p { margin-top: 0; color: var(--muted); font-size: 1.1rem; }
+.rules h2 { margin: 2.75rem 0 0.75rem; padding-top: 1.75rem; border-top: 1px solid var(--border); font-family: var(--serif); font-size: 1.9rem; font-weight: 600; line-height: 1.15; }
+.rules h3 { margin: 1.75rem 0 0.5rem; color: var(--muted); font-size: 0.8rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; }
+.rules p { margin: 0 0 1rem; }
+.rules strong { color: #f2d3a0; font-weight: 600; }
+.rules a { color: var(--accent); text-decoration: none; border-bottom: 1px solid rgba(224, 160, 77, 0.35); transition: border-color 0.15s; }
+.rules a:hover { border-bottom-color: currentColor; }
+.rules ul, .rules ol { margin: 0 0 1rem; padding-left: 1.25rem; }
+.rules li { margin-bottom: 0.35rem; }
+.rules li::marker { color: var(--accent); }
+.rules blockquote { margin: 0 0 1rem; padding: 0.75rem 1.1rem; background: var(--panel); border-left: 3px solid var(--accent); border-radius: 0 8px 8px 0; color: var(--muted); }
+.rules blockquote p { margin: 0; }
+.rules pre { margin: 0 0 1rem; padding: 1rem 1.25rem; background: var(--panel); border: 1px solid var(--border); border-radius: 10px; overflow-x: auto; }
+.rules code { font-family: ui-monospace, Menlo, monospace; font-size: 0.9em; }
+
 /* ── Laptops: the same row, made compact so the mascot's line keeps room beside him ── */
 @media (min-width: 960px) and (max-width: 1179px) {
     .hero__tagline { max-width: 17rem; }
@@ -583,4 +601,7 @@ body::after {
     .film-detail__avg { font-size: 2rem; }
 
     .section-title { margin: 2rem 0 0.75rem; }
+
+    .rules h1 { font-size: 2.2rem; }
+    .rules h2 { font-size: 1.6rem; margin-top: 2rem; padding-top: 1.25rem; }
 }

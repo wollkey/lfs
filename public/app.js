@@ -5,6 +5,7 @@ import { render as rounds }     from './pages/rounds.js';
 import { render as members }    from './pages/members.js';
 import { render as wrapped }    from './pages/wrapped.js';
 import { render as ceremony }   from './pages/ceremony.js';
+import { render as rules }      from './pages/rules.js';
 import { esc }                  from './helpers.js';
 
 const routes = [
@@ -13,6 +14,7 @@ const routes = [
     { path: '/films/{slug}', render: filmDetail },
     { path: '/rounds',       render: rounds },
     { path: '/members',      render: members },
+    { path: '/rules',        render: rules },
     { path: '/wrapped/{year}', render: wrapped },
     { path: '/ceremony/{year}', render: ceremony },
 ];
