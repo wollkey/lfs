@@ -11,6 +11,8 @@ final readonly class TasteMatch
         public string $displayName,
         public int $agreement,
         public int $shared,
+        public SharedFilm $together,
+        public SharedFilm $apart,
     ) {
     }
 }

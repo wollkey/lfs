@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace App\Tests\Statistics;
 
+use App\Domain\FilmDetails;
 use App\Domain\MemberStatus;
 use App\Statistics\ListedFilm;
 use App\Statistics\MemberStats;
+use App\Statistics\SharedFilm;
 use App\Statistics\Statistics;
 use App\Statistics\TasteMatch;
 use App\Tests\Common\IntegrationTestCase;
@@ -208,14 +210,8 @@ final class StatisticsTest extends IntegrationTestCase
 
         $matches = new Statistics($this->pdo, minSharedFilms: 3)->tasteMatches();
 
-        self::assertEquals([
-            new TasteMatch('christallisme', 'Christallisme', 100, 3),
-            new TasteMatch('wollkey', 'Wollkey', 0, 4),
-        ], $matches['al1vka']);
-        self::assertEquals([
-            new TasteMatch('al1vka', 'Al1vka', 100, 3),
-            new TasteMatch('wollkey', 'Wollkey', 0, 3),
-        ], $matches['christallisme']);
+        self::assertSame([['christallisme', 100, 3], ['wollkey', 0, 4]], $this->agreements($matches['al1vka']));
+        self::assertSame([['al1vka', 100, 3], ['wollkey', 0, 3]], $this->agreements($matches['christallisme']));
     }
 
     public function testTasteMatchesJudgeEachScoreByTheMembersOwnAverage(): void
@@ -228,6 +224,29 @@ final class StatisticsTest extends IntegrationTestCase
         $matches = new Statistics($this->pdo, minSharedFilms: 3)->tasteMatches();
 
         self::assertSame(100, $matches['christallisme'][0]->agreement);
+    }
+
+    public function testTasteMatchesNameTheFilmScoredMostAlikeAndFurthestApart(): void
+    {
+        $this->givenMembers('al1vka', 'christallisme');
+        $this->givenFilmRatedBy('arrival', ['al1vka' => 9, 'christallisme' => 9]);
+        $this->givenFilmRatedBy('tenet', ['al1vka' => 4, 'christallisme' => 4]);
+        $this->givenFilmRatedBy('stalker', ['al1vka' => 8, 'christallisme' => 3]);
+
+        $matches = new Statistics($this->pdo, minSharedFilms: 3)->tasteMatches();
+
+        self::assertEquals(new SharedFilm('arrival', 'Arrival', 9, 9), $matches['al1vka'][0]->together);
+        self::assertEquals(new SharedFilm('stalker', 'Stalker', 8, 3), $matches['al1vka'][0]->apart);
+        self::assertEquals(new SharedFilm('stalker', 'Stalker', 3, 8), $matches['christallisme'][0]->apart);
+    }
+
+    public function testFilmDetailCarriesTheLetterboxdRatingOnTheClubScale(): void
+    {
+        $this->givenMembers('wollkey');
+        $this->givenFilmRatedBy('stalker', ['wollkey' => 9]);
+        $this->films->saveDetails('stalker', new FilmDetails(1979, 162, 4.37, ['Andrei Tarkovsky'], ['Drama'], ['USSR']));
+
+        self::assertSame(8.7, $this->statistics()->filmDetail('stalker')?->letterboxd);
     }
 
     public function testTasteMatchesSkipFormerMembersAndFewSharedFilms(): void

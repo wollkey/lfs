@@ -10,7 +10,6 @@ use App\Domain\Review;
 use App\Statistics\RatedFilm;
 use App\Statistics\ScoredFilm;
 use App\Statistics\Statistics;
-use App\Statistics\TasteMatch;
 use App\Statistics\Wrapped\LetterboxdGap;
 use App\Statistics\Wrapped\MemberYear;
 use App\Statistics\Wrapped\TagFigure;
@@ -94,8 +93,8 @@ final class WrappedTest extends IntegrationTestCase
     {
         $al1vka = $this->wrapped2025()->members[0];
 
-        self::assertEquals([new TasteMatch('christallisme', 'Christallisme', 67, 3)], $al1vka->closest);
-        self::assertEquals([new TasteMatch('wollkey', 'Wollkey', 50, 2)], $al1vka->farthest);
+        self::assertSame([['christallisme', 67, 3]], $this->agreements($al1vka->closest));
+        self::assertSame([['wollkey', 50, 2]], $this->agreements($al1vka->farthest));
     }
 
     public function testReturnsNullForAYearWithoutFilms(): void

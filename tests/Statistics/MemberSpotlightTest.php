@@ -52,8 +52,8 @@ final class MemberSpotlightTest extends IntegrationTestCase
         $spotlight = new Statistics($this->pdo, quorum: 3, minSharedFilms: 3)->pickerSpotlight('2026-09-28', '2026-10-04');
 
         self::assertNotNull($spotlight);
-        self::assertEquals([new TasteMatch('wollkey', 'Wollkey', 100, 3)], $spotlight->closest);
-        self::assertEquals([new TasteMatch('christallisme', 'Christallisme', 67, 3)], $spotlight->farthest);
+        self::assertSame([['wollkey', 100, 3]], $this->agreements($spotlight->closest));
+        self::assertSame([['christallisme', 67, 3]], $this->agreements($spotlight->farthest));
     }
 
     public function testASingleMatchIsTheClosestButNotAlsoTheFarthest(): void

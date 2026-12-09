@@ -397,7 +397,7 @@ final readonly class Statistics
     public function filmDetail(string $slug): ?FilmDetail
     {
         $header = $this->fetchOne(<<<SQL
-                SELECT f.slug, f.title, rf.round_number, rf.picked_by, rf.picked_on
+                SELECT f.slug, f.title, f.letterboxd_rating, rf.round_number, rf.picked_by, rf.picked_on
                 FROM films f
                 LEFT JOIN round_films rf ON rf.film_slug = f.slug
                 WHERE f.slug = :slug
@@ -460,6 +460,7 @@ final readonly class Statistics
             $header['picked_on'],
             $average,
             $spread,
+            $header['letterboxd_rating'] !== null ? round((float) $header['letterboxd_rating'] * 2, 1) : null,
             $ratings,
             $reviews,
             $notWatched,
@@ -553,7 +554,8 @@ final readonly class Statistics
     /**
      * For every two active members, the share of the films both rated on which they agreed:
      * each scored it above their own average, or each below. Generous and strict raters
-     * still agree when they liked the same film.
+     * still agree when they liked the same film. Each match also names the shared film they
+     * scored most alike, the higher pair winning a tie, and the one they scored furthest apart.
      *
      * Only films picked in $year count when one is given.
      *
@@ -563,17 +565,20 @@ final readonly class Statistics
     {
         $inYear = $year === null ? '' : 'AND r.film_slug IN (SELECT film_slug FROM round_films WHERE substr(picked_on, 1, 4) = :year)';
         $rows = $this->fetchAll(<<<SQL
-                SELECT m.username, m.display_name, r.film_slug, r.score
+                SELECT m.username, m.display_name, r.film_slug, f.title, r.score
                 FROM members m
                 JOIN ratings r ON r.member_username = m.username
+                JOIN films f   ON f.slug = r.film_slug
                 WHERE m.status = 'active' {$inYear}
-                ORDER BY m.position NULLS LAST, m.display_name
+                ORDER BY m.position NULLS LAST, m.display_name, f.title
             SQL, $year === null ? [] : ['year' => (string) $year]);
 
         $names = [];
+        $titles = [];
         $scores = [];
         foreach ($rows as $r) {
             $names[$r['username']] = $r['display_name'];
+            $titles[$r['film_slug']] = $r['title'];
             $scores[$r['username']][$r['film_slug']] = (int) $r['score'];
         }
 
@@ -589,12 +594,20 @@ final readonly class Statistics
                 }
 
                 $agreed = 0;
+                $films = [];
                 foreach ($shared as $slug => $score) {
                     if (($score - $averages[$member]) * ($theirs[$slug] - $averages[$other]) > 0) {
                         ++$agreed;
                     }
+                    $films[] = new SharedFilm((string) $slug, $titles[$slug], $score, $theirs[$slug]);
                 }
-                $matches[$member][] = new TasteMatch($other, $names[$other], (int) round($agreed / count($shared) * 100), count($shared));
+
+                $gap = static fn (SharedFilm $f): int => abs($f->mine - $f->theirs);
+                usort($films, static fn (SharedFilm $a, SharedFilm $b): int => [$gap($a), $b->mine + $b->theirs] <=> [$gap($b), $a->mine + $a->theirs]);
+                $together = $films[0];
+                usort($films, static fn (SharedFilm $a, SharedFilm $b): int => $gap($b) <=> $gap($a));
+
+                $matches[$member][] = new TasteMatch($other, $names[$other], (int) round($agreed / count($shared) * 100), count($shared), $together, $films[0]);
             }
             usort($matches[$member], static fn (TasteMatch $a, TasteMatch $b): int => $b->agreement <=> $a->agreement);
         }

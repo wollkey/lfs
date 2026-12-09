@@ -17,6 +17,7 @@ use App\Persistence\RatingRepository;
 use App\Persistence\ReviewRepository;
 use App\Persistence\RoundRepository;
 use App\Statistics\Statistics;
+use App\Statistics\TasteMatch;
 use PHPUnit\Framework\TestCase;
 
 abstract class IntegrationTestCase extends TestCase
@@ -81,5 +82,15 @@ abstract class IntegrationTestCase extends TestCase
     protected function givenReview(string $slug, string $username, string $body = 'Отзыв'): void
     {
         $this->reviews->save(new Review($slug, $username, $body));
+    }
+
+    /**
+     * @param TasteMatch[] $matches
+     *
+     * @return list<array{string, int, int}>
+     */
+    protected function agreements(array $matches): array
+    {
+        return array_map(static fn (TasteMatch $m): array => [$m->username, $m->agreement, $m->shared], $matches);
     }
 }

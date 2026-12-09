@@ -116,10 +116,20 @@ function tasteSection(username) {
         <span class="pick__title">${label} - ${list.map((m) => esc(m.displayName)).join(', ')}</span>
         <span class="pick__avg">${value}%</span>
       </li>`;
+    const film = (label, list, key) => {
+        if (list.length !== 1) return '';
+        const f = list[0][key];
+        return `
+      <li class="pick pick--note">
+        <span class="pick__title">${label} <a href="${filmUrl(f.slug)}">${esc(f.title)}</a></span>
+        <span class="pick__avg">${f.mine} и ${f.theirs}</span>
+      </li>`;
+    };
     const closest = matches[0].agreement;
     const farthest = matches.at(-1).agreement;
     const rows = row('Близнец', tied(closest), closest)
-        + (farthest === closest ? '' : row('Антипод', tied(farthest), farthest));
+        + film('разошлись на', tied(closest), 'apart')
+        + (farthest === closest ? '' : row('Антипод', tied(farthest), farthest) + film('сошлись на', tied(farthest), 'together'));
 
     return `
     <section class="member-block">

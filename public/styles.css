@@ -259,6 +259,10 @@ body::after {
 .pick__title { color: var(--text); text-decoration: none; font-size: 0.9rem; }
 .pick__title:hover { color: var(--accent); }
 .pick__avg { color: var(--accent); font-weight: 700; font-size: 0.9rem; }
+.pick--note .pick__title, .pick--note .pick__avg { color: var(--muted); font-weight: 400; font-size: 0.8rem; }
+.pick--note .pick__title { padding-left: 0.75rem; }
+.pick--note a { color: inherit; }
+.pick--note a:hover { color: var(--accent); }
 
 .missed-round { background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 0.6rem 0.85rem; margin-bottom: 0.5rem; }
 .missed-round:last-child { margin-bottom: 0; }

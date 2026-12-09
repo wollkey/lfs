@@ -40,6 +40,8 @@ export async function render(root, params) {
     const sub = parts.join(' · ');
 
     const avg = film.average === null ? '—' : film.average;
+    const letterboxdHtml = film.letterboxd === null ? '' : `
+            <span class="film-detail__spread">Letterboxd ${film.letterboxd}</span>`;
 
     const ratings = [...film.ratings].sort((a, b) => b.score - a.score);
     const ratingsHtml = ratings.length === 0
@@ -69,7 +71,7 @@ export async function render(root, params) {
           <h1 class="film-detail__title">${esc(film.title)}</h1>
           <p class="film-detail__sub">${sub}</p>
           <div class="film-detail__score">
-            <span class="film-detail__avg">${avg}</span>
+            <span class="film-detail__avg">${avg}</span>${letterboxdHtml}
           </div>
         </div>
       </div>
