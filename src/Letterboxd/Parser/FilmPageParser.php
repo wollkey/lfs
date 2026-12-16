@@ -47,6 +47,7 @@ final class FilmPageParser
     private function details(Crawler $crawler, array $movie): FilmDetails
     {
         $rating = $movie['aggregateRating']['ratingValue'] ?? null;
+        $ratings = $movie['aggregateRating']['ratingCount'] ?? null;
 
         return new FilmDetails(
             $this->releaseYear($crawler, $movie),
@@ -55,6 +56,7 @@ final class FilmPageParser
             $this->names($movie['director'] ?? []),
             $this->names($movie['genre'] ?? []),
             $this->names($movie['countryOfOrigin'] ?? []),
+            is_int($ratings) ? $ratings : null,
         );
     }
 

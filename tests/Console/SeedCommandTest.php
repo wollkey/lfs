@@ -6,6 +6,7 @@ namespace App\Tests\Console;
 
 use App\Console\SeedCommand;
 use App\Domain\Film;
+use App\Domain\FilmDetails;
 use App\Domain\MemberStatus;
 use App\Letterboxd\FilmPage;
 use App\Letterboxd\Parser\ActivityParser;
@@ -116,6 +117,18 @@ final class SeedCommandTest extends IntegrationTestCase
         self::assertSame([null, null, null], $this->details('city-lights'));
         self::assertStringContainsString('Details: 1 films.', $console->getDisplay());
         self::assertStringContainsString('No release year for city-lights.', $console->getDisplay());
+    }
+
+    public function testRereadsAFilmReadBeforeTheRatingCountWasKept(): void
+    {
+        $this->givenMembers('wollkey');
+        $this->givenRoundFilm(6, 'drive-2011', 1, 'wollkey');
+        $this->givenPoster('drive-2011');
+        $this->films->saveDetails('drive-2011', new FilmDetails(2011, 100, 3.91));
+
+        $this->console()->execute(['html-dir' => $this->htmlDir]);
+
+        self::assertSame(2080267, $this->pdo->query("SELECT letterboxd_ratings FROM films WHERE slug = 'drive-2011'")->fetchColumn());
     }
 
     public function testStartsANewRoundOnceEveryActiveMemberHasPicked(): void

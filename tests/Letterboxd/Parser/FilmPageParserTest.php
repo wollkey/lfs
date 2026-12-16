@@ -41,7 +41,7 @@ final class FilmPageParserTest extends TestCase
         $film = $this->parser->parse($this->html);
 
         self::assertEquals(
-            new FilmDetails(2011, 100, 3.91, ['Nicolas Winding Refn'], ['Thriller', 'Drama', 'Crime'], ['USA']),
+            new FilmDetails(2011, 100, 3.91, ['Nicolas Winding Refn'], ['Thriller', 'Drama', 'Crime'], ['USA'], 2080267),
             $film->details,
         );
     }

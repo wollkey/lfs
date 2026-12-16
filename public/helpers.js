@@ -49,6 +49,24 @@ export function backdropSrc(slug) {
     return `/posters/backdrops/${encodeURIComponent(slug)}.jpg`;
 }
 
+let grainUrl = null;
+export function filmGrain() {
+    if (grainUrl !== null) return grainUrl;
+
+    const size = 240;
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = size;
+    const context = canvas.getContext('2d');
+    const image = context.createImageData(size, size);
+    for (let i = 0; i < image.data.length; i += 4) {
+        const value = 128 + (Math.random() + Math.random() + Math.random() - 1.5) * 44;
+        image.data.set([value, value, value - 4, 255], i);
+    }
+    context.putImageData(image, 0, 0);
+
+    return grainUrl = canvas.toDataURL('image/png');
+}
+
 export function posterImg(film, className = '') {
     const cls = className ? `poster ${className}` : 'poster';
     const {dir, loading} = posterSizes[className] ?? {dir: 'w500', loading: 'lazy'};

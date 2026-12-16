@@ -29,13 +29,15 @@ final readonly class FilmRepository
 
         $this->pdo->prepare(<<<SQL
                 UPDATE films
-                SET release_year = :release_year, runtime = :runtime, letterboxd_rating = :letterboxd_rating
+                SET release_year = :release_year, runtime = :runtime,
+                    letterboxd_rating = :letterboxd_rating, letterboxd_ratings = :letterboxd_ratings
                 WHERE slug = :slug
             SQL)->execute([
             'slug' => $slug,
             'release_year' => $details->releaseYear,
             'runtime' => $details->runtime,
             'letterboxd_rating' => $details->letterboxdRating,
+            'letterboxd_ratings' => $details->letterboxdRatings,
         ]);
 
         $this->pdo->prepare('DELETE FROM film_tags WHERE film_slug = :slug')->execute(['slug' => $slug]);
@@ -51,13 +53,19 @@ final readonly class FilmRepository
     }
 
     /**
+     * Films never read, and films read before the rating count was kept.
+     *
      * @return list<string>
      */
     public function slugsWithoutDetails(): array
     {
         return array_map(
             static fn (array $r) => (string) $r['slug'],
-            $this->pdo->query('SELECT slug FROM films WHERE release_year IS NULL ORDER BY slug')->fetchAll(),
+            $this->pdo->query(<<<SQL
+                    SELECT slug FROM films
+                    WHERE release_year IS NULL OR (letterboxd_rating IS NOT NULL AND letterboxd_ratings IS NULL)
+                    ORDER BY slug
+                SQL)->fetchAll(),
         );
     }
 

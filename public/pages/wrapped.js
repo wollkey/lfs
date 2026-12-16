@@ -1,4 +1,4 @@
-import { backdropSrc, esc, posterSrc, plural, pluralWith } from '../helpers.js';
+import { backdropSrc, esc, filmGrain, posterSrc, plural, pluralWith } from '../helpers.js';
 
 let loaded = { year: null, data: null };
 let keys = null;
@@ -58,7 +58,7 @@ function play(root, data, slides) {
     let index = 0;
 
     root.innerHTML = `
-    <section class="story" style="--grain: url('${grain()}')">
+    <section class="story" style="--grain: url('${filmGrain()}')">
       <img class="story__still" alt="">
       <div class="story__grain"></div>
       <div class="story__progress">${slides.map(() => '<span class="story__bar"></span>').join('')}</div>
@@ -106,24 +106,6 @@ function play(root, data, slides) {
     }, { signal: keys.signal });
 
     show(0);
-}
-
-let grainUrl = null;
-function grain() {
-    if (grainUrl !== null) return grainUrl;
-
-    const size = 240;
-    const canvas = document.createElement('canvas');
-    canvas.width = canvas.height = size;
-    const context = canvas.getContext('2d');
-    const image = context.createImageData(size, size);
-    for (let i = 0; i < image.data.length; i += 4) {
-        const value = 128 + (Math.random() + Math.random() + Math.random() - 1.5) * 44;
-        image.data.set([value, value, value - 4, 255], i);
-    }
-    context.putImageData(image, 0, 0);
-
-    return grainUrl = canvas.toDataURL('image/png');
 }
 
 function slide(backdrop, ...parts) {

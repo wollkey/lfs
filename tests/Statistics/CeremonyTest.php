@@ -84,9 +84,9 @@ final class CeremonyTest extends IntegrationTestCase
     public function testNominatesFilmsByTheirDetailsAndTheChatsReviews(): void
     {
         $this->seedYear();
-        $this->films->saveDetails('arrival', new FilmDetails(2016, 116, 3.0));
-        $this->films->saveDetails('sicario', new FilmDetails(2015, 121, 3.7));
-        $this->films->saveDetails('stalker', new FilmDetails(1979, 162, 4.4));
+        $this->films->saveDetails('arrival', new FilmDetails(2016, 116, 3.0, letterboxdRatings: 950_000));
+        $this->films->saveDetails('sicario', new FilmDetails(2015, 121, 3.7, letterboxdRatings: 4_200));
+        $this->films->saveDetails('stalker', new FilmDetails(1979, 162, 4.4, letterboxdRatings: 120));
         $this->reviews->save(new Review('stalker', 'wollkey', 'Zone.'));
         $this->reviews->save(new Review('stalker', 'al1vka', 'Long.'));
         $this->reviews->save(new Review('arrival', 'al1vka', 'Heptapods.'));
@@ -102,6 +102,7 @@ final class CeremonyTest extends IntegrationTestCase
             'Самый спорный фильм',
             'Горячая оценка',
             'Недооценён миром',
+            'Скрытая жемчужина',
             'Лучший выбор',
             'Самый активный',
             'Главный рецензент',
@@ -114,6 +115,10 @@ final class CeremonyTest extends IntegrationTestCase
         self::assertEquals(new Nominee('Stalker', null, 'stalker', '2 ч 42 мин', true), $this->nomination($ceremony, 'Самый длинный фильм')->nominees[0]);
         self::assertEquals(new Nominee('Arrival', null, 'arrival', '1 ч 56 мин', true), $this->nomination($ceremony, 'Самый короткий фильм')->nominees[0]);
         self::assertEquals([new Nominee('Arrival', null, 'arrival', 'у клуба 7.0, на Letterboxd 6.0', true)], $this->nomination($ceremony, 'Недооценён миром')->nominees);
+        self::assertEquals(
+            [new Nominee('Sicario', null, 'sicario', '7.3 у клуба, 4.2 тыс. оценок на Letterboxd', true)],
+            $this->nomination($ceremony, 'Скрытая жемчужина')->nominees,
+        );
         self::assertEquals([
             new Nominee('Stalker', null, 'stalker', '2 отзыва', true),
             new Nominee('Arrival', null, 'arrival', '1 отзыв', false),

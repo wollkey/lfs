@@ -488,7 +488,12 @@ body::after {
 .ceremony { display: none; }
 .ceremony--on { position: fixed; inset: 0; z-index: 200; display: flex; flex-direction: column; justify-content: center; gap: 4vh; padding: 6vh 6vw; background: radial-gradient(ellipse 60% 50% at 50% 0%, rgba(224, 160, 77, 0.16), transparent 70%), var(--bg); cursor: pointer; user-select: none; outline: none; }
 .ceremony:fullscreen { background: radial-gradient(ellipse 60% 50% at 50% 0%, rgba(224, 160, 77, 0.16), transparent 70%), var(--bg); }
-.ceremony--on { isolation: isolate; }
+.ceremony--on { isolation: isolate; overflow: hidden; }
+.ceremony--on::after { content: ''; position: absolute; inset: 0; z-index: 5; pointer-events: none; background: var(--grain) repeat; background-size: 160px 160px; mix-blend-mode: soft-light; opacity: 0.55; }
+.ceremony__reel { position: absolute; inset: 0; z-index: -1; mask-image: radial-gradient(ellipse 85% 75% at 50% 50%, #000 35%, transparent 100%); }
+.ceremony__frame { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; filter: brightness(0.32) contrast(1.2) saturate(0.95); opacity: 0; transform: scale(1.12); transition: opacity 2s ease, transform calc(var(--reel) + 2s) linear; }
+.ceremony__frame--on { opacity: 1; transform: scale(1); }
+.ceremony__counter { position: absolute; right: 3vw; bottom: 3vh; margin: 0; color: var(--muted); font-size: clamp(0.8rem, 1.1vw, 1.2rem); font-variant-numeric: tabular-nums; letter-spacing: 0.08em; opacity: 0.6; }
 .ceremony__still { position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%; object-fit: cover; filter: brightness(0.3) contrast(1.2) saturate(1.05); mask-image: radial-gradient(ellipse 90% 80% at 50% 45%, #000 40%, transparent 100%); animation: still-in 1.6s ease-out both; }
 @keyframes still-in { from { opacity: 0; transform: scale(1.06); } }
 .ceremony__center, .ceremony__top { text-align: center; animation: rise 0.6s ease-out both; }
@@ -512,7 +517,7 @@ body::after {
 .ceremony__nominee--winner .ceremony__poster { box-shadow: 0 0 0 3px var(--accent), 0 0 60px 6px rgba(224, 160, 77, 0.45); }
 .ceremony__nominee--winner .ceremony__avatar { border-color: var(--accent); box-shadow: 0 0 60px 6px rgba(224, 160, 77, 0.45); }
 @media (prefers-reduced-motion: reduce) {
-    .ceremony__center, .ceremony__top, .ceremony__nominee, .ceremony__value, .ceremony__badge, .ceremony__still { animation: none; transition: none; }
+    .ceremony__center, .ceremony__top, .ceremony__nominee, .ceremony__value, .ceremony__badge, .ceremony__still, .ceremony__frame { animation: none; transition: none; }
 }
 
 /* ── Rules: public/rules.md set as a single readable column ── */
