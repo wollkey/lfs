@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Letterboxd;
 
+use App\Letterboxd\Dto\ParsedFilm;
 use App\Letterboxd\Posters;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
@@ -12,6 +13,7 @@ use PHPUnit\Framework\TestCase;
 final class PostersTest extends TestCase
 {
     private const string URL = 'https://a.ltrbxd.com/resized/sm/upload/poster.jpg-0-600-0-900-crop.jpg';
+    private const string BACKDROP = 'https://a.ltrbxd.com/resized/drive-1200-1200-675-675-crop-000000.jpg';
 
     private string $dir;
 
@@ -33,11 +35,11 @@ final class PostersTest extends TestCase
         }
     }
 
-    public function testFetchStoresTheOriginalAndTheSizesTheSiteRenders(): void
+    public function testStoreKeepsTheOriginalAndTheSizesTheSiteRenders(): void
     {
         $downloader = new RecordingDownloader(['a.ltrbxd.com' => Jpeg::bytes()]);
 
-        self::assertTrue(new Posters($downloader, $this->dir)->fetch('drive-2011', self::URL));
+        self::assertSame(['backdrop'], new Posters($downloader, $this->dir)->store('drive-2011', new ParsedFilm('drive-2011', 'Drive', self::URL)));
 
         self::assertSame([1000, 1500], $this->dimensions('drive-2011.jpg'));
         self::assertSame([500, 750], $this->dimensions('w500/drive-2011.jpg'));
@@ -60,24 +62,27 @@ final class PostersTest extends TestCase
         self::assertSame([], $downloader->requested);
     }
 
-    public function testFetchBackdropStoresTheStillAsServed(): void
+    public function testStoreKeepsTheBackdropAsServedNextToAnExistingPoster(): void
     {
+        mkdir($this->dir, 0o775, true);
+        file_put_contents($this->dir.'/drive-2011.jpg', Jpeg::bytes());
         $downloader = new RecordingDownloader(['a.ltrbxd.com' => Jpeg::bytes(1200, 675)]);
         $posters = new Posters($downloader, $this->dir);
 
-        self::assertFalse($posters->hasBackdrop('drive-2011'));
-        self::assertTrue($posters->fetchBackdrop('drive-2011', 'https://a.ltrbxd.com/resized/drive-1200-1200-675-675-crop-000000.jpg'));
+        self::assertFalse($posters->complete('drive-2011'));
+        self::assertSame([], $posters->store('drive-2011', new ParsedFilm('drive-2011', 'Drive', self::URL, backdropUrl: self::BACKDROP)));
 
-        self::assertTrue($posters->hasBackdrop('drive-2011'));
+        self::assertTrue($posters->complete('drive-2011'));
+        self::assertSame([self::BACKDROP], $downloader->requested);
         self::assertSame([1200, 675], $this->dimensions('backdrops/drive-2011.jpg'));
     }
 
-    public function testFetchBackdropRejectsWhatIsNotAJpeg(): void
+    public function testStoreReportsWhatIsNotAJpeg(): void
     {
         $posters = new Posters(new RecordingDownloader(['a.ltrbxd.com' => '<html>Not found</html>']), $this->dir);
 
-        self::assertFalse($posters->fetchBackdrop('drive-2011', 'https://a.ltrbxd.com/resized/missing.jpg'));
-        self::assertFalse($posters->hasBackdrop('drive-2011'));
+        self::assertSame(['poster', 'backdrop'], $posters->store('drive-2011', new ParsedFilm('drive-2011', 'Drive', self::URL, backdropUrl: self::BACKDROP)));
+        self::assertFalse($posters->has('drive-2011'));
     }
 
     /**

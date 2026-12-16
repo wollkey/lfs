@@ -82,7 +82,7 @@ final class SeedCommandTest extends IntegrationTestCase
         $console->execute(['html-dir' => $this->htmlDir]);
 
         self::assertFileExists($this->posterDir.'/backdrops/drive-2011.jpg');
-        self::assertStringContainsString('Posters: 0 downloaded, backdrops: 1.', $console->getDisplay());
+        self::assertStringContainsString('Posters and backdrops: 1 films.', $console->getDisplay());
     }
 
     public function testSavesTheDetailsOfANewFilm(): void

@@ -129,41 +129,27 @@ final class SeedCommand extends Command
 
     private function seedPosters(SymfonyStyle $io): void
     {
-        $posters = 0;
-        $backdrops = 0;
+        $fetched = 0;
 
         foreach ($this->films->slugs() as $slug) {
-            $hasPoster = $this->posters->has($slug);
-            if ($hasPoster && !$this->posters->resize($slug)) {
+            if ($this->posters->has($slug) && !$this->posters->resize($slug)) {
                 $io->warning("Could not resize {$slug}.");
             }
-
-            $hasBackdrop = $this->posters->hasBackdrop($slug);
-            if ($hasPoster && $hasBackdrop) {
+            if ($this->posters->complete($slug)) {
                 continue;
             }
 
-            $film = $this->filmPage->fetch($slug);
-
-            if (!$hasPoster) {
-                if ($film?->posterUrl !== null && $this->posters->fetch($slug, $film->posterUrl)) {
-                    ++$posters;
-                } else {
-                    $io->warning("No poster for {$slug}.");
-                }
+            $failed = $this->posters->store($slug, $this->filmPage->fetch($slug));
+            foreach ($failed as $missing) {
+                $io->warning("No {$missing} for {$slug}.");
             }
-
-            if (!$hasBackdrop) {
-                if ($film?->backdropUrl !== null && $this->posters->fetchBackdrop($slug, $film->backdropUrl)) {
-                    ++$backdrops;
-                } else {
-                    $io->warning("No backdrop for {$slug}.");
-                }
+            if ($failed === []) {
+                ++$fetched;
             }
         }
 
-        if ($posters > 0 || $backdrops > 0) {
-            $io->text(sprintf('Posters: %d downloaded, backdrops: %d.', $posters, $backdrops));
+        if ($fetched > 0) {
+            $io->text(sprintf('Posters and backdrops: %d films.', $fetched));
         }
     }
 }

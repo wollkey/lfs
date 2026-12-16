@@ -13,6 +13,10 @@ use App\Statistics\TasteMatch;
 /**
  * A year of the club: the films picked in it (by `picked_on`) and every rating of them,
  * summed up for the club and for each active member who rated any.
+ *
+ * Letterboxd ratings are read out of 10, like the club's.
+ *
+ * @phpstan-type YearFilm array{title: string, runtime: ?int, releaseYear: ?int, letterboxd: ?float}
  */
 final readonly class Wrapped
 {
@@ -47,11 +51,11 @@ final readonly class Wrapped
     }
 
     /**
-     * @param array<string, array{title: string, runtime: ?int, releaseYear: ?int, letterboxd: ?float}> $films
-     * @param array<string, array<string, int>>                                                         $scores
-     * @param array<string, array<string, list<string>>>                                                $tags
-     * @param array<string, int>                                                                        $reviews
-     * @param YearPick[]                                                                                $picks
+     * @param array<string, YearFilm>                    $films
+     * @param array<string, array<string, int>>          $scores
+     * @param array<string, array<string, list<string>>> $tags
+     * @param array<string, int>                         $reviews
+     * @param YearPick[]                                 $picks
      */
     private function club(array $films, array $scores, array $tags, array $reviews, array $picks): ClubYear
     {
@@ -87,7 +91,7 @@ final readonly class Wrapped
         foreach ($rated as $film) {
             $letterboxd = $films[$film->slug]['letterboxd'];
             if ($letterboxd !== null) {
-                $gaps[] = new LetterboxdGap($film->slug, $film->title, $film->average, round($letterboxd * 2, 1));
+                $gaps[] = new LetterboxdGap($film->slug, $film->title, $film->average, $letterboxd);
             }
         }
         $gap = static fn (LetterboxdGap $g): float => round($g->ours - $g->letterboxd, 1);
@@ -112,11 +116,11 @@ final readonly class Wrapped
     }
 
     /**
-     * @param array<string, array{title: string, runtime: ?int, releaseYear: ?int, letterboxd: ?float}> $films
-     * @param array<string, array<string, int>>                                                         $scores
-     * @param array<string, array<string, list<string>>>                                                $tags
-     * @param array<string, int>                                                                        $reviews
-     * @param YearPick[]                                                                                $picks
+     * @param array<string, YearFilm>                    $films
+     * @param array<string, array<string, int>>          $scores
+     * @param array<string, array<string, list<string>>> $tags
+     * @param array<string, int>                         $reviews
+     * @param YearPick[]                                 $picks
      *
      * @return MemberYear[]
      */
@@ -161,7 +165,7 @@ final readonly class Wrapped
                     $againstOthers[] = new ScoredFilm($slug, $film->title, $score, round($this->mean(array_values($others)), 1));
                 }
                 if ($films[$slug]['letterboxd'] !== null) {
-                    $letterboxd[] = new LetterboxdGap($slug, $film->title, (float) $score, round($films[$slug]['letterboxd'] * 2, 1));
+                    $letterboxd[] = new LetterboxdGap($slug, $film->title, (float) $score, $films[$slug]['letterboxd']);
                 }
                 foreach ($genresOf[$slug] ?? [] as $genre) {
                     $byGenre[$genre][] = $score;
@@ -214,7 +218,7 @@ final readonly class Wrapped
     }
 
     /**
-     * @return array<string, array{title: string, runtime: ?int, releaseYear: ?int, letterboxd: ?float}>
+     * @return array<string, YearFilm>
      */
     private function films(int $year): array
     {
@@ -224,7 +228,7 @@ final readonly class Wrapped
                 'title' => $f['title'],
                 'runtime' => $f['runtime'] !== null ? (int) $f['runtime'] : null,
                 'releaseYear' => $f['release_year'] !== null ? (int) $f['release_year'] : null,
-                'letterboxd' => $f['letterboxd_rating'] !== null ? (float) $f['letterboxd_rating'] : null,
+                'letterboxd' => $f['letterboxd_rating'] !== null ? round((float) $f['letterboxd_rating'] * 2, 1) : null,
             ];
         }
 

@@ -35,28 +35,17 @@ final class FetchPostersCommand extends Command
         $skipped = 0;
 
         foreach ($this->films->slugs() as $slug) {
-            $poster = $force || !$this->posters->has($slug);
-            $backdrop = $force || !$this->posters->hasBackdrop($slug);
-
-            if (!$poster && !$this->posters->resize($slug)) {
+            if (!$force && $this->posters->has($slug) && !$this->posters->resize($slug)) {
                 $io->warning("Could not resize {$slug}.");
             }
-
-            if (!$poster && !$backdrop) {
+            if (!$force && $this->posters->complete($slug)) {
                 ++$skipped;
                 continue;
             }
 
-            $film = $this->filmPage->fetch($slug);
-
-            if ($poster && ($film?->posterUrl === null || !$this->posters->fetch($slug, $film->posterUrl))) {
-                $io->warning("No poster for {$slug}.");
+            foreach ($this->posters->store($slug, $this->filmPage->fetch($slug), $force) as $missing) {
+                $io->warning("No {$missing} for {$slug}.");
             }
-
-            if ($backdrop && ($film?->backdropUrl === null || !$this->posters->fetchBackdrop($slug, $film->backdropUrl))) {
-                $io->warning("No backdrop for {$slug}.");
-            }
-
             $io->writeln("fetched {$slug}");
             ++$downloaded;
         }

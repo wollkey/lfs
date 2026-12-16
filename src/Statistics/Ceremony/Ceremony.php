@@ -9,9 +9,11 @@ use App\Statistics\Statistics;
 /**
  * The club's awards for a year (films picked in it, by `picked_on`): nominees and winners
  * counted from the ratings, the owner's own nominations from `{year}.json` before the
- * last one, and the film of the year saved for the end.
+ * last one, and the film of the year saved for the end. Letterboxd ratings are read out of 10,
+ * like the club's.
  *
  * @phpstan-type Candidate array{name: string, detail: ?string, slug: ?string, value: int|float, label: string}
+ * @phpstan-type Details array{title: string, runtime: ?int, releaseYear: ?int, letterboxd: ?float, ratings: ?int}
  */
 final readonly class Ceremony
 {
@@ -79,9 +81,9 @@ final readonly class Ceremony
     }
 
     /**
-     * @param array<string, array{title: string, runtime: ?int, releaseYear: ?int, letterboxd: ?float, ratings: ?int}> $details
-     * @param 'runtime'|'releaseYear'                                                                                  $field
-     * @param \Closure(int): string                                                                                    $label
+     * @param array<string, Details>  $details
+     * @param 'runtime'|'releaseYear' $field
+     * @param \Closure(int): string   $label
      */
     private function detailNomination(string $title, string $lead, array $details, string $field, bool $highest, \Closure $label): ?Nomination
     {
@@ -103,30 +105,24 @@ final readonly class Ceremony
     }
 
     /**
-     * Letterboxd rates out of 5, the club out of 10. Only films the club liked more:
-     * the ones it liked less are the flop of the year already.
+     * Only films the club liked more: the ones it liked less are the flop of the year already.
      *
-     * @param array<string, array{title: string, scores: array<string, int>}>                                          $rated
-     * @param array<string, array{title: string, runtime: ?int, releaseYear: ?int, letterboxd: ?float, ratings: ?int}> $details
+     * @param array<string, array{title: string, scores: array<string, int>}> $rated
+     * @param array<string, Details>                                          $details
      */
     private function underrated(array $rated, array $details): ?Nomination
     {
         $candidates = [];
         foreach ($rated as $slug => $film) {
-            $letterboxd = $details[$slug]['letterboxd'] ?? null;
-            if ($letterboxd === null) {
-                continue;
-            }
-
             $ours = round($this->mean($film['scores']), 1);
-            $theirs = round($letterboxd * 2, 1);
-            if ($ours > $theirs) {
+            $letterboxd = $details[$slug]['letterboxd'] ?? null;
+            if ($letterboxd !== null && $ours > $letterboxd) {
                 $candidates[] = $this->candidate(
                     $film['title'],
                     null,
                     $slug,
-                    round($ours - $theirs, 1),
-                    sprintf('у клуба %s, на Letterboxd %s', number_format($ours, 1), number_format($theirs, 1)),
+                    round($ours - $letterboxd, 1),
+                    sprintf('у клуба %s, на Letterboxd %s', number_format($ours, 1), number_format($letterboxd, 1)),
                 );
             }
         }
@@ -138,8 +134,8 @@ final readonly class Ceremony
      * Of the films the club liked more than most (average above the year's median),
      * the one the fewest Letterboxd members have rated.
      *
-     * @param array<string, array{title: string, scores: array<string, int>}>                                          $rated
-     * @param array<string, array{title: string, runtime: ?int, releaseYear: ?int, letterboxd: ?float, ratings: ?int}> $details
+     * @param array<string, array{title: string, scores: array<string, int>}> $rated
+     * @param array<string, Details>                                          $details
      */
     private function hiddenGem(array $rated, array $details): ?Nomination
     {
@@ -446,7 +442,7 @@ final readonly class Ceremony
     /**
      * Every film of the year, rated or not.
      *
-     * @return array<string, array{title: string, runtime: ?int, releaseYear: ?int, letterboxd: ?float, ratings: ?int}>
+     * @return array<string, Details>
      */
     private function details(int $year): array
     {
@@ -456,7 +452,7 @@ final readonly class Ceremony
                 'title' => $f['title'],
                 'runtime' => $f['runtime'] !== null ? (int) $f['runtime'] : null,
                 'releaseYear' => $f['release_year'] !== null ? (int) $f['release_year'] : null,
-                'letterboxd' => $f['letterboxd_rating'] !== null ? (float) $f['letterboxd_rating'] : null,
+                'letterboxd' => $f['letterboxd_rating'] !== null ? round((float) $f['letterboxd_rating'] * 2, 1) : null,
                 'ratings' => $f['letterboxd_ratings'] !== null ? (int) $f['letterboxd_ratings'] : null,
             ];
         }

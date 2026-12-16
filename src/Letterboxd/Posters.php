@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Letterboxd;
 
+use App\Letterboxd\Dto\ParsedFilm;
 use App\Letterboxd\Scraper\Downloader;
 
 final readonly class Posters
@@ -31,37 +32,28 @@ final readonly class Posters
         return is_file($this->path($slug));
     }
 
-    public function fetch(string $slug, string $url): bool
+    public function complete(string $slug): bool
     {
-        if (!$this->makeDir($this->dir)) {
-            return false;
-        }
-
-        $bytes = $this->downloader->get(PosterUrl::resized($url, self::WIDTH, self::HEIGHT));
-
-        if (!$this->isJpeg($bytes)) {
-            return false;
-        }
-
-        if (!$this->write($this->path($slug), $bytes)) {
-            return false;
-        }
-
-        return $this->resize($slug, force: true);
+        return $this->has($slug) && $this->hasBackdrop($slug);
     }
 
-    public function hasBackdrop(string $slug): bool
+    /**
+     * Downloads the poster and the backdrop the film page points to, each only when missing
+     * unless forced.
+     *
+     * @return list<'poster'|'backdrop'> what could not be stored
+     */
+    public function store(string $slug, ?ParsedFilm $film, bool $force = false): array
     {
-        return is_file($this->path($slug, self::BACKDROPS));
-    }
+        $failed = [];
+        if (($force || !$this->has($slug)) && ($film?->posterUrl === null || !$this->fetch($slug, $film->posterUrl))) {
+            $failed[] = 'poster';
+        }
+        if (($force || !$this->hasBackdrop($slug)) && ($film?->backdropUrl === null || !$this->fetchBackdrop($slug, $film->backdropUrl))) {
+            $failed[] = 'backdrop';
+        }
 
-    public function fetchBackdrop(string $slug, string $url): bool
-    {
-        $bytes = $this->downloader->get($url);
-
-        return $this->isJpeg($bytes)
-            && $this->makeDir("{$this->dir}/".self::BACKDROPS)
-            && $this->write($this->path($slug, self::BACKDROPS), $bytes);
+        return $failed;
     }
 
     public function resize(string $slug, bool $force = false): bool
@@ -93,6 +85,39 @@ final readonly class Posters
         }
 
         return true;
+    }
+
+    private function fetch(string $slug, string $url): bool
+    {
+        if (!$this->makeDir($this->dir)) {
+            return false;
+        }
+
+        $bytes = $this->downloader->get(PosterUrl::resized($url, self::WIDTH, self::HEIGHT));
+
+        if (!$this->isJpeg($bytes)) {
+            return false;
+        }
+
+        if (!$this->write($this->path($slug), $bytes)) {
+            return false;
+        }
+
+        return $this->resize($slug, force: true);
+    }
+
+    private function hasBackdrop(string $slug): bool
+    {
+        return is_file($this->path($slug, self::BACKDROPS));
+    }
+
+    private function fetchBackdrop(string $slug, string $url): bool
+    {
+        $bytes = $this->downloader->get($url);
+
+        return $this->isJpeg($bytes)
+            && $this->makeDir("{$this->dir}/".self::BACKDROPS)
+            && $this->write($this->path($slug, self::BACKDROPS), $bytes);
     }
 
     /**
