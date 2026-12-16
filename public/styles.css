@@ -591,8 +591,11 @@ body::after {
     .taste-map__cell { width: 1.9rem; height: 1.9rem; font-size: 0.7rem; }
     .taste-map__row { font-size: 0.75rem; padding-right: 0.3rem; }
 
-    .story { height: calc(100dvh - 8.5rem); min-height: 480px; }
-    .story__slide { padding: 3rem 1.25rem 1.75rem; }
+    .story { position: fixed; inset: 0; z-index: 100; max-width: none; height: auto; min-height: 0; margin: 0; border: none; border-radius: 0; overscroll-behavior: contain; touch-action: manipulation; }
+    body:has(.story) { overflow: hidden; }
+    .story__progress { top: calc(env(safe-area-inset-top) + 10px); }
+    .story__close { top: env(safe-area-inset-top); }
+    .story__slide { padding: calc(env(safe-area-inset-top) + 3rem) 1.25rem calc(env(safe-area-inset-bottom) + 1.75rem); }
     .story__title { font-size: 1.8rem; }
     .story__big { font-size: 4.5rem; }
     .wrapped-lobby__title { font-size: 2.5rem; }
