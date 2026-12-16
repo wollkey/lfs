@@ -1,4 +1,4 @@
-import { backdropSrc, esc, filmGrain, posterSrc, plural, pluralWith } from '../helpers.js';
+import { backdropSrc, dayAndMonth, esc, filmGrain, posterSrc, plural, pluralWith } from '../helpers.js';
 
 let loaded = { year: null, data: null };
 let keys = null;
@@ -24,7 +24,7 @@ export async function render(root, { year }) {
     const key = decodeURIComponent(location.hash.slice(1));
     const member = data.members.find((m) => m.username === key);
 
-    if (key === 'club') play(root, data, clubSlides(data));
+    if (key === 'club' && data.club !== null) play(root, data, clubSlides(data));
     else if (member !== undefined) play(root, data, memberSlides(data, member));
     else root.innerHTML = lobby(data);
 }
@@ -39,16 +39,20 @@ function lobby(data) {
         </a>
       </li>`).join('');
 
-    return `
-    <section class="wrapped-lobby">
-      <p class="story__eyebrow">Last Frame Society</p>
-      <h1 class="wrapped-lobby__title">Итоги ${year}</h1>
-      <p class="wrapped-lobby__lead">
+    const clubPart = club === null
+        ? `<p class="wrapped-lobby__soon">Итоги клуба откроются ${dayAndMonth(data.clubOpensOn)}, в день церемонии</p>`
+        : `<p class="wrapped-lobby__lead">
         ${pluralWith(club.films, ['фильм', 'фильма', 'фильмов'])} ·
         ${pluralWith(hours(club.minutes), ['час', 'часа', 'часов'])} ·
         ${pluralWith(club.ratings, ['оценка', 'оценки', 'оценок'])}
       </p>
-      <a class="wrapped-lobby__club" href="/wrapped/${year}#club">Итоги клуба</a>
+      <a class="wrapped-lobby__club" href="/wrapped/${year}#club">Итоги клуба</a>`;
+
+    return `
+    <section class="wrapped-lobby">
+      <p class="story__eyebrow">Last Frame Society</p>
+      <h1 class="wrapped-lobby__title">Итоги ${year}</h1>
+      ${clubPart}
       <h2 class="member-group__title">Личные итоги</h2>
       <ul class="wrapped-lobby__members">${members}</ul>
     </section>`;
@@ -157,7 +161,7 @@ function memberSlides(data, m) {
             text(`Твои итоги ${year} года в клубе. Нажимай справа, чтобы листать.`)),
         slide(null,
             head(`${year} · Просмотры`, 'Фильмы клуба за год, у которых есть твоя оценка'),
-            big(m.watched, `из ${films(club.films)}`),
+            big(m.watched, club === null ? plural(m.watched, ['фильм', 'фильма', 'фильмов']) : `из ${films(club.films)}`),
             text(`<b>${hoursOf(m.minutes)}</b> в кино<br>${rank}`)),
         favoritesSlide(year, m.favorites, 'Любимое', 'с твоей самой высокой оценкой'),
         favoritesSlide(year, m.leastFavorites, 'Нелюбимое', 'с твоей самой низкой оценкой'),
@@ -240,7 +244,7 @@ function memberSlides(data, m) {
             m.closest.length > 0 && [esc(m.closest[0].displayName), 'близнец'],
             m.genres.length > 0 && [esc(m.genres[0].name), 'жанр'],
         ]),
-        links([[`/wrapped/${year}#club`, 'Итоги клуба'], [`/wrapped/${year}`, 'Все участники']])));
+        links([club !== null && [`/wrapped/${year}#club`, 'Итоги клуба'], [`/wrapped/${year}`, 'Все участники']].filter(Boolean))));
 
     return withStills(slides, [...m.favorites, ...m.picks, ...m.championed, ...m.panned, ...m.letterboxd, ...m.leastFavorites]);
 }

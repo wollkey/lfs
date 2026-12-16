@@ -98,6 +98,18 @@ final class WrappedTest extends IntegrationTestCase
         self::assertSame([['wollkey', 50, 2]], $this->agreements($al1vka->farthest));
     }
 
+    public function testHoldsTheClubsYearBackUntilTheCeremony(): void
+    {
+        $this->seedYear();
+
+        $wrapped = $this->wrapped()->year(2025, clubOpensOn: '2026-01-03');
+
+        self::assertNotNull($wrapped);
+        self::assertNull($wrapped->club);
+        self::assertSame('2026-01-03', $wrapped->clubOpensOn);
+        self::assertCount(3, $wrapped->members);
+    }
+
     public function testReturnsNullForAYearWithoutFilms(): void
     {
         $this->seedYear();

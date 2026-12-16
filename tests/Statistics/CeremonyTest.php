@@ -15,6 +15,7 @@ use App\Statistics\Ceremony\Nominee;
 use App\Statistics\Statistics;
 use App\Tests\Common\IntegrationTestCase;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 #[CoversClass(Ceremony::class)]
 final class CeremonyTest extends IntegrationTestCase
@@ -127,12 +128,12 @@ final class CeremonyTest extends IntegrationTestCase
 
     public function testTheOwnersNominationsGoRightBeforeTheFilmOfTheYear(): void
     {
-        file_put_contents($this->nominationsDir.'/2025.json', (string) json_encode([[
+        file_put_contents($this->nominationsDir.'/2025.json', (string) json_encode(['nominations' => [[
             'title' => 'Кадр года',
             'lead' => 'Выбор ведущего',
             'nominees' => [['name' => 'Лена', 'detail' => 'Сцена в Зоне', 'film' => 'stalker'], ['name' => 'Лёша']],
             'winner' => 1,
-        ]]));
+        ]]]));
 
         $ceremony = $this->ceremony2025();
 
@@ -143,13 +144,43 @@ final class CeremonyTest extends IntegrationTestCase
         ]), $ceremony->nominations[7]);
     }
 
-    public function testRejectsAMalformedNominationsFile(): void
+    public function testHoldsTheWinnersBackUntilTheCeremonyDay(): void
     {
-        file_put_contents($this->nominationsDir.'/2025.json', '{"title": "Кадр года"}');
+        $this->seedYear();
+        file_put_contents($this->nominationsDir.'/2025.json', '{"date": "2026-01-03", "nominations": []}');
+
+        $before = $this->ceremony(today: '2026-01-02');
+        self::assertSame('2026-01-03', $before->opensOn(2025));
+        self::assertEquals(new CeremonyYear(2025, [], '2026-01-03'), $before->year(2025));
+
+        $on = $this->ceremony(today: '2026-01-03');
+        self::assertNull($on->opensOn(2025));
+        self::assertNotSame([], $on->year(2025)?->nominations);
+    }
+
+    public function testAYearWithoutAFileIsOpen(): void
+    {
+        self::assertNull($this->ceremony()->opensOn(2025));
+    }
+
+    #[DataProvider('malformedFiles')]
+    public function testRejectsAMalformedNominationsFile(string $content): void
+    {
+        file_put_contents($this->nominationsDir.'/2025.json', $content);
 
         $this->expectException(InvalidNominations::class);
 
         $this->ceremony2025();
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function malformedFiles(): iterable
+    {
+        yield 'a bare list' => ['[{"title": "Кадр года", "nominees": [{"name": "Лена"}]}]'];
+        yield 'a nomination without nominees' => ['{"nominations": [{"title": "Кадр года"}]}'];
+        yield 'a date in words' => ['{"date": "3 января"}'];
     }
 
     public function testReturnsNullForAYearWithoutRatings(): void
@@ -169,9 +200,9 @@ final class CeremonyTest extends IntegrationTestCase
         return $ceremony;
     }
 
-    private function ceremony(): Ceremony
+    private function ceremony(string $today = '2026-01-01'): Ceremony
     {
-        return new Ceremony($this->pdo, new Statistics($this->pdo), $this->nominationsDir, quorum: 2, minRatings: 2, nominees: 2);
+        return new Ceremony($this->pdo, new Statistics($this->pdo), $this->nominationsDir, quorum: 2, minRatings: 2, nominees: 2, today: new \DateTimeImmutable($today));
     }
 
     private function seedYear(): void

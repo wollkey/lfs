@@ -430,6 +430,7 @@ body::after {
 .wrapped-lobby__lead { margin: 0 0 1.75rem; color: var(--muted); }
 .wrapped-lobby__club { display: block; margin: 0 auto 2.5rem; max-width: 360px; padding: 1.1rem 1.5rem; border-radius: 14px; background: linear-gradient(135deg, #f2d3a0 0%, var(--accent) 100%); color: #1a1206; font-weight: 700; font-size: 1.1rem; text-decoration: none; box-shadow: 0 14px 36px -14px rgba(224, 160, 77, 0.6); transition: transform 0.15s; }
 .wrapped-lobby__club:hover { transform: translateY(-2px); }
+.wrapped-lobby__soon { margin: 0 auto 2.5rem; max-width: 360px; padding: 1rem 1.5rem; border: 1px dashed var(--border); border-radius: 14px; color: var(--muted); }
 .wrapped-lobby__members { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 0.6rem; }
 .wrapped-member { display: flex; align-items: center; gap: 0.7rem; padding: 0.7rem 0.9rem; background: var(--panel); border: 1px solid var(--border); border-radius: 10px; color: var(--text); text-decoration: none; transition: border-color 0.15s, background 0.15s; }
 .wrapped-member:hover { border-color: var(--accent); background: #1d1d22; }

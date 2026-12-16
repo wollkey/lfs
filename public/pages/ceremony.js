@@ -1,4 +1,4 @@
-import { backdropSrc, esc, filmGrain, posterSrc, pluralWith } from '../helpers.js';
+import { backdropSrc, dayAndMonth, esc, filmGrain, posterSrc, pluralWith } from '../helpers.js';
 
 let keys = null;
 let reel = null;
@@ -18,7 +18,11 @@ export async function render(root, { year }) {
         return;
     }
     if (!response.ok) throw new Error(`API статус ${response.status}`);
-    const { nominations } = await response.json();
+    const { nominations, opensOn } = await response.json();
+    if (opensOn !== null) {
+        root.innerHTML = `<p class="placeholder">Церемония ${esc(year)} откроется ${dayAndMonth(opensOn)}.</p>`;
+        return;
+    }
 
     root.innerHTML = `
     <section class="wrapped-lobby">

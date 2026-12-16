@@ -31,7 +31,7 @@ final readonly class Wrapped
     ) {
     }
 
-    public function year(int $year): ?WrappedYear
+    public function year(int $year, ?string $clubOpensOn = null): ?WrappedYear
     {
         $films = $this->films($year);
         if ($films === []) {
@@ -45,8 +45,9 @@ final readonly class Wrapped
 
         return new WrappedYear(
             $year,
-            $this->club($films, $scores, $tags, $reviews, $picks),
+            $clubOpensOn === null ? $this->club($films, $scores, $tags, $reviews, $picks) : null,
             $this->members($year, $films, $scores, $tags, $reviews, $picks),
+            $clubOpensOn,
         );
     }
 

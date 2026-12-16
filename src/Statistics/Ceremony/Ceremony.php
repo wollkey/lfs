@@ -26,7 +26,21 @@ final readonly class Ceremony
         private int $quorum = 5,
         private int $minRatings = 10,
         private int $nominees = 3,
+        private \DateTimeImmutable $today = new \DateTimeImmutable('today'),
     ) {
+    }
+
+    /**
+     * The day `{year}.json` sets for the ceremony, while it is still ahead: until then the
+     * winners stay hidden, here and in the club's Wrapped.
+     *
+     * @throws InvalidNominations
+     */
+    public function opensOn(int $year): ?string
+    {
+        $date = $this->file($year)['date'];
+
+        return $date !== null && $date > $this->today ? $date->format('Y-m-d') : null;
     }
 
     /**
@@ -37,6 +51,11 @@ final readonly class Ceremony
         $films = $this->films($year);
         if ($films === []) {
             return null;
+        }
+
+        $opensOn = $this->opensOn($year);
+        if ($opensOn !== null) {
+            return new CeremonyYear($year, [], $opensOn);
         }
 
         $members = $this->activeMembers();
@@ -350,17 +369,36 @@ final readonly class Ceremony
      */
     private function ownNominations(int $year): array
     {
-        $file = sprintf('%s/%d.json', $this->nominationsDir, $year);
-        if (!is_file($file)) {
-            return [];
+        $file = $this->file($year);
+
+        return array_map(fn (mixed $entry): Nomination => $this->ownNomination($entry, $file['path']), $file['nominations']);
+    }
+
+    /**
+     * @return array{path: string, date: ?\DateTimeImmutable, nominations: list<mixed>}
+     *
+     * @throws InvalidNominations
+     */
+    private function file(int $year): array
+    {
+        $path = sprintf('%s/%d.json', $this->nominationsDir, $year);
+        if (!is_file($path)) {
+            return ['path' => $path, 'date' => null, 'nominations' => []];
         }
 
-        $entries = json_decode((string) file_get_contents($file), true);
-        if (!is_array($entries) || !array_is_list($entries)) {
-            throw new InvalidNominations("{$file} must hold a JSON list of nominations.");
+        $content = json_decode((string) file_get_contents($path), true);
+        $nominations = $content['nominations'] ?? [];
+        if (!is_array($content) || ($content !== [] && array_is_list($content)) || !is_array($nominations) || !array_is_list($nominations)) {
+            throw new InvalidNominations("{$path} must hold an object with a list of nominations.");
         }
 
-        return array_map(fn (mixed $entry): Nomination => $this->ownNomination($entry, $file), $entries);
+        $date = $content['date'] ?? null;
+        $day = is_string($date) ? \DateTimeImmutable::createFromFormat('!Y-m-d', $date) : null;
+        if ($date !== null && $day === false) {
+            throw new InvalidNominations("{$path} must give the ceremony date as YYYY-MM-DD.");
+        }
+
+        return ['path' => $path, 'date' => $day ?: null, 'nominations' => $nominations];
     }
 
     /**

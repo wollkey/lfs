@@ -67,6 +67,11 @@ export function filmGrain() {
     return grainUrl = canvas.toDataURL('image/png');
 }
 
+export function dayAndMonth(isoDate) {
+    const [y, m, d] = isoDate.split('-').map(Number);
+    return new Date(y, m - 1, d).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' });
+}
+
 export function posterImg(film, className = '') {
     const cls = className ? `poster ${className}` : 'poster';
     const {dir, loading} = posterSizes[className] ?? {dir: 'w500', loading: 'lazy'};

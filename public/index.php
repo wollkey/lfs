@@ -33,6 +33,7 @@ $pdo = $isProd
     ? Connection::openReadOnly($databasePath)
     : Connection::open($databasePath);
 $stats = new Statistics($pdo);
+$ceremony = new Ceremony($pdo, $stats, dirname(__DIR__).'/data/ceremony');
 
 $controllers = [
     OverviewController::class => new OverviewController($stats),
@@ -41,8 +42,8 @@ $controllers = [
     FilmController::class => new FilmController($stats),
     FilmsController::class => new FilmsController($stats),
     FactsController::class => new FactsController($stats),
-    WrappedController::class => new WrappedController(new Wrapped($pdo, $stats)),
-    CeremonyController::class => new CeremonyController(new Ceremony($pdo, $stats, dirname(__DIR__).'/data/ceremony')),
+    WrappedController::class => new WrappedController(new Wrapped($pdo, $stats), $ceremony),
+    CeremonyController::class => new CeremonyController($ceremony),
 ];
 
 if (!$isProd) {
