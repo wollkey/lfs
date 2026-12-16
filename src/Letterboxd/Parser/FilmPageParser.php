@@ -32,7 +32,13 @@ final class FilmPageParser
             throw new NotFoundException('Not a Letterboxd film page.');
         }
 
-        return new ParsedFilm($slug, $title, $this->posterUrl($crawler, $movie), $this->details($crawler, $movie));
+        return new ParsedFilm(
+            $slug,
+            $title,
+            $this->posterUrl($crawler, $movie),
+            $this->details($crawler, $movie),
+            $this->attr($crawler, '#backdrop', 'data-backdrop'),
+        );
     }
 
     /**

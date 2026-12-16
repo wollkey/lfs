@@ -18,6 +18,7 @@ final readonly class Posters
      */
     private const array SIZES = ['w500' => 500, 'w300' => 300];
     private const int QUALITY = 75;
+    private const string BACKDROPS = 'backdrops';
 
     public function __construct(
         private Downloader $downloader,
@@ -38,7 +39,7 @@ final readonly class Posters
 
         $bytes = $this->downloader->get(PosterUrl::resized($url, self::WIDTH, self::HEIGHT));
 
-        if ($bytes === null || strlen($bytes) < self::MIN_BYTES || !str_starts_with($bytes, self::JPEG)) {
+        if (!$this->isJpeg($bytes)) {
             return false;
         }
 
@@ -47,6 +48,20 @@ final readonly class Posters
         }
 
         return $this->resize($slug, force: true);
+    }
+
+    public function hasBackdrop(string $slug): bool
+    {
+        return is_file($this->path($slug, self::BACKDROPS));
+    }
+
+    public function fetchBackdrop(string $slug, string $url): bool
+    {
+        $bytes = $this->downloader->get($url);
+
+        return $this->isJpeg($bytes)
+            && $this->makeDir("{$this->dir}/".self::BACKDROPS)
+            && $this->write($this->path($slug, self::BACKDROPS), $bytes);
     }
 
     public function resize(string $slug, bool $force = false): bool
@@ -78,6 +93,14 @@ final readonly class Posters
         }
 
         return true;
+    }
+
+    /**
+     * @phpstan-assert-if-true string $bytes
+     */
+    private function isJpeg(?string $bytes): bool
+    {
+        return $bytes !== null && strlen($bytes) >= self::MIN_BYTES && str_starts_with($bytes, self::JPEG);
     }
 
     private function makeDir(string $dir): bool

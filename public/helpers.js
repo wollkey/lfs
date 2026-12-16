@@ -45,6 +45,10 @@ export function posterSrc(slug, dir = 'w500') {
     return `/posters/${dir}/${encodeURIComponent(slug)}.jpg`;
 }
 
+export function backdropSrc(slug) {
+    return `/posters/backdrops/${encodeURIComponent(slug)}.jpg`;
+}
+
 export function posterImg(film, className = '') {
     const cls = className ? `poster ${className}` : 'poster';
     const {dir, loading} = posterSizes[className] ?? {dir: 'w500', loading: 'lazy'};

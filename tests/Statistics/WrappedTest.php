@@ -82,7 +82,8 @@ final class WrappedTest extends IntegrationTestCase
         self::assertSame(0, $al1vka->reviews);
         self::assertEquals([new ScoredFilm('arrival', 'Arrival', 9, 8.0)], $al1vka->favorites);
         self::assertEquals([new ScoredFilm('stalker', 'Stalker', 4, 6.5)], $al1vka->leastFavorites);
-        self::assertSame(['stalker'], $this->slugs($al1vka->hotTakes));
+        self::assertEquals([new ScoredFilm('arrival', 'Arrival', 9, 7.5)], $al1vka->championed);
+        self::assertEquals([new ScoredFilm('stalker', 'Stalker', 4, 7.3)], $al1vka->panned);
         self::assertEquals([new TagFigure('Фантастика', 2, 6.5), new TagFigure('Драма', 2, 6.5)], $al1vka->genres);
         self::assertSame(8.0, $al1vka->picksAverage);
         self::assertSame(['arrival'], $this->slugs($al1vka->bestPicks));

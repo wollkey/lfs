@@ -14,7 +14,7 @@ use Symfony\Component\Console\Style\SymfonyStyle;
 
 #[AsCommand(
     name: 'posters:fetch',
-    description: 'Re-download every film poster into public/posters/.',
+    description: 'Download film posters and backdrop stills into public/posters/.',
 )]
 final class FetchPostersCommand extends Command
 {
@@ -28,33 +28,40 @@ final class FetchPostersCommand extends Command
 
     public function __invoke(
         SymfonyStyle $io,
-        #[Option(description: 'Re-download posters that already exist')]
+        #[Option(description: 'Re-download posters and backdrops that already exist')]
         bool $force = false,
     ): int {
         $downloaded = 0;
         $skipped = 0;
 
         foreach ($this->films->slugs() as $slug) {
-            if ($this->posters->has($slug) && !$force) {
-                if (!$this->posters->resize($slug)) {
-                    $io->warning("Could not resize {$slug}.");
-                }
+            $poster = $force || !$this->posters->has($slug);
+            $backdrop = $force || !$this->posters->hasBackdrop($slug);
+
+            if (!$poster && !$this->posters->resize($slug)) {
+                $io->warning("Could not resize {$slug}.");
+            }
+
+            if (!$poster && !$backdrop) {
                 ++$skipped;
                 continue;
             }
 
             $film = $this->filmPage->fetch($slug);
-            if ($film?->posterUrl === null || !$this->posters->fetch($slug, $film->posterUrl)) {
+
+            if ($poster && ($film?->posterUrl === null || !$this->posters->fetch($slug, $film->posterUrl))) {
                 $io->warning("No poster for {$slug}.");
-                ++$skipped;
-                continue;
             }
 
-            $io->writeln("saved {$slug}.jpg");
+            if ($backdrop && ($film?->backdropUrl === null || !$this->posters->fetchBackdrop($slug, $film->backdropUrl))) {
+                $io->warning("No backdrop for {$slug}.");
+            }
+
+            $io->writeln("fetched {$slug}");
             ++$downloaded;
         }
 
-        $io->success(sprintf('Downloaded %d, skipped %d.', $downloaded, $skipped));
+        $io->success(sprintf('Fetched %d, skipped %d.', $downloaded, $skipped));
 
         return Command::SUCCESS;
     }

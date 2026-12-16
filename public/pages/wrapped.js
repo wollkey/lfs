@@ -1,4 +1,4 @@
-import { esc, posterSrc, plural, pluralWith } from '../helpers.js';
+import { backdropSrc, esc, posterSrc, plural, pluralWith } from '../helpers.js';
 
 let loaded = { year: null, data: null };
 let keys = null;
@@ -58,7 +58,9 @@ function play(root, data, slides) {
     let index = 0;
 
     root.innerHTML = `
-    <section class="story">
+    <section class="story" style="--grain: url('${grain()}')">
+      <img class="story__still" alt="">
+      <div class="story__grain"></div>
       <div class="story__progress">${slides.map(() => '<span class="story__bar"></span>').join('')}</div>
       <a class="story__close" href="/wrapped/${data.year}" aria-label="Закрыть">×</a>
       <div class="story__slide" aria-live="polite"></div>
@@ -68,12 +70,23 @@ function play(root, data, slides) {
 
     const story = root.querySelector('.story');
     const bars = [...story.querySelectorAll('.story__bar')];
+    const still = story.querySelector('.story__still');
+    still.addEventListener('load', () => still.classList.add('story__still--shown'));
+    still.addEventListener('error', () => still.classList.remove('story__still--shown'));
 
     const show = (next) => {
         index = Math.max(0, Math.min(slides.length - 1, next));
         const slide = slides[index];
         story.querySelector('.story__slide').innerHTML = slide.html;
         story.style.setProperty('--backdrop', slide.backdrop ? `url("${posterSrc(slide.backdrop, 'w300')}")` : 'none');
+        if (still.dataset.slug !== (slide.backdrop ?? '')) {
+            still.dataset.slug = slide.backdrop ?? '';
+            still.classList.remove('story__still--shown');
+            if (slide.backdrop) still.src = backdropSrc(slide.backdrop);
+            else still.removeAttribute('src');
+        }
+        const upcoming = slides[index + 1]?.backdrop;
+        if (upcoming) new Image().src = backdropSrc(upcoming);
         bars.forEach((bar, i) => bar.classList.toggle('story__bar--seen', i <= index));
     };
 
@@ -95,8 +108,43 @@ function play(root, data, slides) {
     show(0);
 }
 
+let grainUrl = null;
+function grain() {
+    if (grainUrl !== null) return grainUrl;
+
+    const size = 240;
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = size;
+    const context = canvas.getContext('2d');
+    const image = context.createImageData(size, size);
+    for (let i = 0; i < image.data.length; i += 4) {
+        const value = 128 + (Math.random() + Math.random() + Math.random() - 1.5) * 44;
+        image.data.set([value, value, value - 4, 255], i);
+    }
+    context.putImageData(image, 0, 0);
+
+    return grainUrl = canvas.toDataURL('image/png');
+}
+
 function slide(backdrop, ...parts) {
     return { backdrop, html: parts.filter(Boolean).join('') };
+}
+
+function withStills(slides, films) {
+    const pool = [...new Set(films.map((film) => film.slug))];
+    const result = [];
+    let next = 0;
+
+    for (const slide of slides.filter(Boolean)) {
+        let backdrop = slide.backdrop;
+        if (backdrop === null && pool.length > 0) {
+            backdrop = pool[next++ % pool.length];
+            if (backdrop === result.at(-1)?.backdrop && pool.length > 1) backdrop = pool[next++ % pool.length];
+        }
+        result.push({ ...slide, backdrop });
+    }
+
+    return result;
 }
 
 const head = (section, lead = '') => `<p class="story__eyebrow">${section}</p>${lead && `<p class="story__lead">${lead}</p>`}`;
@@ -133,13 +181,13 @@ function memberSlides(data, m) {
         favoritesSlide(year, m.leastFavorites, 'Нелюбимое', 'с твоей самой низкой оценкой'),
     ];
 
-    if (m.hotTakes.length > 0) {
-        const film = m.hotTakes[0];
-        slides.push(slide(film.slug,
-            head(`${year} · Спорная оценка`, 'Здесь твоя оценка дальше всего от средней клуба'),
-            poster(film),
-            title(esc(film.title)),
-            text(`Твоя оценка - <b>${film.score}</b><br>Средняя клуба - ${fmt(film.average)}`)));
+    if (m.championed.length > 0 || m.panned.length > 0) {
+        const side = (list, caption) => list.length === 0 ? '' : `${label(caption)}${title(names(list))}${text(
+            `Твоя оценка - <b>${list[0].score}</b> · у остальных ${fmt(list[0].average)}`)}`;
+        slides.push(slide((m.championed[0] ?? m.panned[0]).slug,
+            head(`${year} · Один против всех`, 'Где твоя оценка дальше всего от оценок остальных'),
+            side(m.championed, 'Ты за, клуб против'),
+            side(m.panned, 'Ты против, клуб за')));
     }
 
     const leaning = m.leaning === null || Math.abs(m.leaning) < 0.1
@@ -172,13 +220,22 @@ function memberSlides(data, m) {
             m.picksAverage === null ? '' : text(`В среднем - <b>${fmt(m.picksAverage)}</b>`)));
     }
 
+    const shared = (film, who) => text(`«${esc(film.title)}»: твоя <b>${film.mine}</b>, у ${who} ${film.theirs}`);
     if (m.closest.length > 0) {
-        slides.push(slide(null,
-            head(`${year} · Вкусы`, 'Доля общих фильмов, которые обоим понравились или обоим нет'),
-            label('Вкусовой близнец'),
-            title(`${names(m.closest, 'displayName')} · ${m.closest[0].agreement}%`),
-            m.farthest.length === 0 ? '' : label('Вкусовой антипод'),
-            m.farthest.length === 0 ? '' : title(`${names(m.farthest, 'displayName')} · ${m.farthest[0].agreement}%`)));
+        const twin = m.closest[0];
+        slides.push(slide(twin.together.slug,
+            head(`${year} · Вкусовой близнец`, 'Доля общих фильмов, которые обоим понравились или обоим нет'),
+            title(`${names(m.closest, 'displayName')} · ${twin.agreement}%`),
+            label('Больше всего сошлись на'),
+            shared(twin.together, 'близнеца')));
+    }
+    if (m.farthest.length > 0) {
+        const antipode = m.farthest[0];
+        slides.push(slide(antipode.apart.slug,
+            head(`${year} · Вкусовой антипод`, 'Меньше всего совпадений во вкусах'),
+            title(`${names(m.farthest, 'displayName')} · ${antipode.agreement}%`),
+            label('Сильнее всего разошлись на'),
+            shared(antipode.apart, 'антипода')));
     }
 
     if (m.letterboxd.length > 0) {
@@ -203,7 +260,7 @@ function memberSlides(data, m) {
         ]),
         links([[`/wrapped/${year}#club`, 'Итоги клуба'], [`/wrapped/${year}`, 'Все участники']])));
 
-    return slides.filter(Boolean);
+    return withStills(slides, [...m.favorites, ...m.picks, ...m.championed, ...m.panned, ...m.letterboxd, ...m.leastFavorites]);
 }
 
 function favoritesSlide(year, list, section, which) {
@@ -296,7 +353,7 @@ function clubSlides(data) {
         title('А теперь - личные итоги'),
         links(data.members.map((m) => [`/wrapped/${year}#${encodeURIComponent(m.username)}`, esc(m.displayName)]))));
 
-    return slides.filter(Boolean);
+    return withStills(slides, [...club.best, ...club.bestPicks, ...club.oldest, ...club.divisive, ...club.aboveLetterboxd, ...club.belowLetterboxd]);
 }
 
 function ratedSlide(list, section, lead, line) {

@@ -60,6 +60,26 @@ final class PostersTest extends TestCase
         self::assertSame([], $downloader->requested);
     }
 
+    public function testFetchBackdropStoresTheStillAsServed(): void
+    {
+        $downloader = new RecordingDownloader(['a.ltrbxd.com' => Jpeg::bytes(1200, 675)]);
+        $posters = new Posters($downloader, $this->dir);
+
+        self::assertFalse($posters->hasBackdrop('drive-2011'));
+        self::assertTrue($posters->fetchBackdrop('drive-2011', 'https://a.ltrbxd.com/resized/drive-1200-1200-675-675-crop-000000.jpg'));
+
+        self::assertTrue($posters->hasBackdrop('drive-2011'));
+        self::assertSame([1200, 675], $this->dimensions('backdrops/drive-2011.jpg'));
+    }
+
+    public function testFetchBackdropRejectsWhatIsNotAJpeg(): void
+    {
+        $posters = new Posters(new RecordingDownloader(['a.ltrbxd.com' => '<html>Not found</html>']), $this->dir);
+
+        self::assertFalse($posters->fetchBackdrop('drive-2011', 'https://a.ltrbxd.com/resized/missing.jpg'));
+        self::assertFalse($posters->hasBackdrop('drive-2011'));
+    }
+
     /**
      * @return array{int, int}
      */

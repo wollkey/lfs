@@ -13,6 +13,7 @@ final readonly class ParsedFilm
         public string $title,
         public ?string $posterUrl = null,
         public ?FilmDetails $details = null,
+        public ?string $backdropUrl = null,
     ) {
     }
 }

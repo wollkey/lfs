@@ -198,7 +198,7 @@ rector-check: ## Check Rector rules (dry run)
 DEPLOY_SSH ?= lfs-vds
 REMOTE_DIR := /var/www/lfs
 
-deploy: deploy-db deploy-posters ## Deploy the database and the posters
+deploy: deploy-db deploy-posters deploy-ceremony ## Deploy the database, the posters and the ceremony nominations
 .PHONY: deploy
 
 deploy-db: backup ## Copy the DB file to production and restart the app
@@ -217,6 +217,13 @@ deploy-posters: ## Sync local posters to production
 	@rsync -az --delete public/posters/ $(DEPLOY_SSH):$(REMOTE_DIR)/posters/
 	@echo -e "$(GREEN)✓ Posters deployed$(RESET)"
 .PHONY: deploy-posters
+
+deploy-ceremony: ## Sync the owner's ceremony nominations (data/ceremony/*.json) to production
+	@if [ -d data/ceremony ]; then \
+		rsync -az --delete data/ceremony/ $(DEPLOY_SSH):$(REMOTE_DIR)/data/ceremony/ \
+		&& echo -e "$(GREEN)✓ Ceremony nominations deployed$(RESET)"; \
+	fi
+.PHONY: deploy-ceremony
 
 ##
 ## Git Hooks

@@ -438,6 +438,10 @@ body::after {
 
 .story { position: relative; isolation: isolate; overflow: hidden; max-width: 440px; height: min(780px, calc(100dvh - 9rem)); min-height: 540px; margin: 0 auto; border: 1px solid var(--border); border-radius: 18px; background: radial-gradient(circle at 50% 0%, rgba(224, 160, 77, 0.16), transparent 60%), linear-gradient(180deg, #1b1b20 0%, var(--bg) 100%); user-select: none; }
 .story::before { content: ''; position: absolute; inset: -60px; z-index: -1; background: var(--backdrop, none) center / cover no-repeat; filter: blur(50px) brightness(0.35) saturate(1.2); opacity: 0.8; transition: background-image 0.3s; }
+.story::after { content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none; background: linear-gradient(180deg, rgba(8, 7, 6, 0.7) 0%, rgba(8, 7, 6, 0.3) 38%, rgba(8, 7, 6, 0.5) 66%, rgba(8, 7, 6, 0.92) 100%), radial-gradient(circle at 50% 45%, transparent 25%, rgba(5, 4, 4, 0.65) 100%); }
+.story__still { position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%; object-fit: cover; object-position: center 30%; filter: brightness(0.5) contrast(1.25) saturate(1.05); transform: scale(1.04); opacity: 0; transition: opacity 0.45s ease; }
+.story__still--shown { opacity: 1; }
+.story__grain { position: absolute; inset: 0; z-index: 5; pointer-events: none; background: var(--grain) repeat; background-size: 140px 140px; mix-blend-mode: soft-light; opacity: 0.6; }
 .story__progress { position: absolute; top: 12px; left: 14px; right: 44px; z-index: 3; display: flex; gap: 4px; }
 .story__bar { flex: 1; height: 3px; border-radius: 2px; background: rgba(255, 255, 255, 0.18); transition: background 0.2s; }
 .story__bar--seen { background: var(--accent); }
@@ -484,6 +488,9 @@ body::after {
 .ceremony { display: none; }
 .ceremony--on { position: fixed; inset: 0; z-index: 200; display: flex; flex-direction: column; justify-content: center; gap: 4vh; padding: 6vh 6vw; background: radial-gradient(ellipse 60% 50% at 50% 0%, rgba(224, 160, 77, 0.16), transparent 70%), var(--bg); cursor: pointer; user-select: none; outline: none; }
 .ceremony:fullscreen { background: radial-gradient(ellipse 60% 50% at 50% 0%, rgba(224, 160, 77, 0.16), transparent 70%), var(--bg); }
+.ceremony--on { isolation: isolate; }
+.ceremony__still { position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%; object-fit: cover; filter: brightness(0.3) contrast(1.2) saturate(1.05); mask-image: radial-gradient(ellipse 90% 80% at 50% 45%, #000 40%, transparent 100%); animation: still-in 1.6s ease-out both; }
+@keyframes still-in { from { opacity: 0; transform: scale(1.06); } }
 .ceremony__center, .ceremony__top { text-align: center; animation: rise 0.6s ease-out both; }
 .ceremony__eyebrow { margin: 0 0 1.5vh; color: var(--accent); font-size: clamp(0.9rem, 1.6vw, 1.6rem); font-weight: 700; text-transform: uppercase; letter-spacing: 0.12em; }
 .ceremony__title { margin: 0; font-family: var(--serif); font-size: clamp(2.5rem, 7vw, 7rem); font-weight: 600; line-height: 1.05; }
@@ -505,7 +512,7 @@ body::after {
 .ceremony__nominee--winner .ceremony__poster { box-shadow: 0 0 0 3px var(--accent), 0 0 60px 6px rgba(224, 160, 77, 0.45); }
 .ceremony__nominee--winner .ceremony__avatar { border-color: var(--accent); box-shadow: 0 0 60px 6px rgba(224, 160, 77, 0.45); }
 @media (prefers-reduced-motion: reduce) {
-    .ceremony__center, .ceremony__top, .ceremony__nominee, .ceremony__value, .ceremony__badge { animation: none; transition: none; }
+    .ceremony__center, .ceremony__top, .ceremony__nominee, .ceremony__value, .ceremony__badge, .ceremony__still { animation: none; transition: none; }
 }
 
 /* ── Rules: public/rules.md set as a single readable column ── */

@@ -12,7 +12,8 @@ final readonly class MemberYear
     /**
      * @param ScoredFilm[]    $favorites
      * @param ScoredFilm[]    $leastFavorites
-     * @param ScoredFilm[]    $hotTakes
+     * @param ScoredFilm[]    $championed     the film you rated furthest above the rest of the club; average is theirs
+     * @param ScoredFilm[]    $panned         the film you rated furthest below the rest of the club; average is theirs
      * @param TagFigure[]     $genres
      * @param YearPick[]      $picks
      * @param YearPick[]      $bestPicks
@@ -31,7 +32,8 @@ final readonly class MemberYear
         public int $reviews,
         public array $favorites,
         public array $leastFavorites,
-        public array $hotTakes,
+        public array $championed,
+        public array $panned,
         public array $genres,
         public array $picks,
         public ?float $picksAverage,

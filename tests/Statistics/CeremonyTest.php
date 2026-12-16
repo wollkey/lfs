@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Tests\Statistics;
 
+use App\Domain\FilmDetails;
 use App\Domain\MemberStatus;
+use App\Domain\Review;
 use App\Statistics\Ceremony\Ceremony;
 use App\Statistics\Ceremony\CeremonyYear;
 use App\Statistics\Ceremony\InvalidNominations;
@@ -77,6 +79,45 @@ final class CeremonyTest extends IntegrationTestCase
         $bestPick = $this->nomination($this->ceremony2025(), 'Лучший выбор');
 
         self::assertEquals(new Nominee('Christallisme', 'Sicario', 'sicario', '7.3', true), $bestPick->nominees[0]);
+    }
+
+    public function testNominatesFilmsByTheirDetailsAndTheChatsReviews(): void
+    {
+        $this->seedYear();
+        $this->films->saveDetails('arrival', new FilmDetails(2016, 116, 3.0));
+        $this->films->saveDetails('sicario', new FilmDetails(2015, 121, 3.7));
+        $this->films->saveDetails('stalker', new FilmDetails(1979, 162, 4.4));
+        $this->reviews->save(new Review('stalker', 'wollkey', 'Zone.'));
+        $this->reviews->save(new Review('stalker', 'al1vka', 'Long.'));
+        $this->reviews->save(new Review('arrival', 'al1vka', 'Heptapods.'));
+
+        $ceremony = $this->ceremony()->year(2025);
+        self::assertNotNull($ceremony);
+
+        self::assertSame([
+            'Самый старый фильм',
+            'Самый длинный фильм',
+            'Самый короткий фильм',
+            'Провал года',
+            'Самый спорный фильм',
+            'Горячая оценка',
+            'Недооценён миром',
+            'Лучший выбор',
+            'Самый активный',
+            'Главный рецензент',
+            'Самый обсуждаемый',
+            'Самые высокие оценки',
+            'Самые низкие оценки',
+            'Фильм года',
+        ], $this->titles($ceremony));
+        self::assertEquals(new Nominee('Stalker', null, 'stalker', '1979 год', true), $this->nomination($ceremony, 'Самый старый фильм')->nominees[0]);
+        self::assertEquals(new Nominee('Stalker', null, 'stalker', '2 ч 42 мин', true), $this->nomination($ceremony, 'Самый длинный фильм')->nominees[0]);
+        self::assertEquals(new Nominee('Arrival', null, 'arrival', '1 ч 56 мин', true), $this->nomination($ceremony, 'Самый короткий фильм')->nominees[0]);
+        self::assertEquals([new Nominee('Arrival', null, 'arrival', 'у клуба 7.0, на Letterboxd 6.0', true)], $this->nomination($ceremony, 'Недооценён миром')->nominees);
+        self::assertEquals([
+            new Nominee('Stalker', null, 'stalker', '2 отзыва', true),
+            new Nominee('Arrival', null, 'arrival', '1 отзыв', false),
+        ], $this->nomination($ceremony, 'Самый обсуждаемый')->nominees);
     }
 
     public function testTheOwnersNominationsGoRightBeforeTheFilmOfTheYear(): void

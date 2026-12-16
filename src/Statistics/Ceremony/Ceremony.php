@@ -40,13 +40,20 @@ final readonly class Ceremony
         $members = $this->activeMembers();
         $rated = array_filter($films, fn (array $f): bool => count($f['scores']) >= $this->quorum);
 
+        $details = $this->details($year);
+
         $nominations = [
+            $this->detailNomination('Самый старый фильм', 'Самый ранний год выпуска', $details, 'releaseYear', false, static fn (int $y): string => "{$y} год"),
+            $this->detailNomination('Самый длинный фильм', 'Дольше всех шёл на экране', $details, 'runtime', true, $this->runtime(...)),
+            $this->detailNomination('Самый короткий фильм', 'Быстрее всех закончился', $details, 'runtime', false, $this->runtime(...)),
             $this->filmNomination('Провал года', 'Самая низкая средняя оценка клуба', $rated, false),
             $this->divisive($rated),
             $this->hotTake($rated, $members),
+            $this->underrated($rated, $details),
             $this->bestPick($year, $rated, $members),
             $this->memberNomination('Самый активный', 'Больше всех оценок', $this->ratingsBy($films, $members), ['оценка', 'оценки', 'оценок']),
             $this->memberNomination('Главный рецензент', 'Больше всех отзывов', $this->reviewsBy($year, $members), ['отзыв', 'отзыва', 'отзывов']),
+            $this->mostDiscussed($year),
             ...$this->generosity($films, $members),
             $this->tastePair($year),
             ...$this->ownNominations($year),
@@ -68,6 +75,72 @@ final readonly class Ceremony
         }
 
         return $this->nominate($title, $lead, $candidates, $highest);
+    }
+
+    /**
+     * @param array<string, array{title: string, runtime: ?int, releaseYear: ?int, letterboxd: ?float}> $details
+     * @param 'runtime'|'releaseYear'                                                                   $field
+     * @param \Closure(int): string                                                                     $label
+     */
+    private function detailNomination(string $title, string $lead, array $details, string $field, bool $highest, \Closure $label): ?Nomination
+    {
+        $candidates = [];
+        foreach ($details as $slug => $film) {
+            if ($film[$field] !== null) {
+                $candidates[] = $this->candidate($film['title'], null, $slug, $film[$field], $label($film[$field]));
+            }
+        }
+
+        return $this->nominate($title, $lead, $candidates, $highest);
+    }
+
+    private function runtime(int $minutes): string
+    {
+        $hours = intdiv($minutes, 60);
+
+        return $hours === 0 ? "{$minutes} мин" : sprintf('%d ч %02d мин', $hours, $minutes % 60);
+    }
+
+    /**
+     * Letterboxd rates out of 5, the club out of 10. Only films the club liked more:
+     * the ones it liked less are the flop of the year already.
+     *
+     * @param array<string, array{title: string, scores: array<string, int>}>                           $rated
+     * @param array<string, array{title: string, runtime: ?int, releaseYear: ?int, letterboxd: ?float}> $details
+     */
+    private function underrated(array $rated, array $details): ?Nomination
+    {
+        $candidates = [];
+        foreach ($rated as $slug => $film) {
+            $letterboxd = $details[$slug]['letterboxd'] ?? null;
+            if ($letterboxd === null) {
+                continue;
+            }
+
+            $ours = round($this->mean($film['scores']), 1);
+            $theirs = round($letterboxd * 2, 1);
+            if ($ours > $theirs) {
+                $candidates[] = $this->candidate(
+                    $film['title'],
+                    null,
+                    $slug,
+                    round($ours - $theirs, 1),
+                    sprintf('у клуба %s, на Letterboxd %s', number_format($ours, 1), number_format($theirs, 1)),
+                );
+            }
+        }
+
+        return $this->nominate('Недооценён миром', 'Клубу понравился больше, чем на Letterboxd', $candidates, true);
+    }
+
+    private function mostDiscussed(int $year): ?Nomination
+    {
+        $candidates = array_map(
+            fn (array $r): array => $this->candidate($r['title'], null, $r['slug'], (int) $r['reviews'], $this->count((int) $r['reviews'], ['отзыв', 'отзыва', 'отзывов'])),
+            $this->fetchAll('SELECT f.slug, f.title, COUNT(*) AS reviews FROM reviews r JOIN films f ON f.slug = r.film_slug WHERE r.film_slug IN ('.self::IN_YEAR.') GROUP BY f.slug', $year),
+        );
+
+        return $this->nominate('Самый обсуждаемый', 'Больше всего отзывов в чате', $candidates, true);
     }
 
     /**
@@ -322,6 +395,26 @@ final readonly class Ceremony
         foreach ($this->fetchAll('SELECT f.slug, f.title, r.member_username, r.score FROM films f JOIN ratings r ON r.film_slug = f.slug WHERE f.slug IN ('.self::IN_YEAR.') ORDER BY f.title', $year) as $r) {
             $films[$r['slug']]['title'] = $r['title'];
             $films[$r['slug']]['scores'][$r['member_username']] = (int) $r['score'];
+        }
+
+        return $films;
+    }
+
+    /**
+     * Every film of the year, rated or not.
+     *
+     * @return array<string, array{title: string, runtime: ?int, releaseYear: ?int, letterboxd: ?float}>
+     */
+    private function details(int $year): array
+    {
+        $films = [];
+        foreach ($this->fetchAll('SELECT slug, title, runtime, release_year, letterboxd_rating FROM films WHERE slug IN ('.self::IN_YEAR.')', $year) as $f) {
+            $films[$f['slug']] = [
+                'title' => $f['title'],
+                'runtime' => $f['runtime'] !== null ? (int) $f['runtime'] : null,
+                'releaseYear' => $f['release_year'] !== null ? (int) $f['release_year'] : null,
+                'letterboxd' => $f['letterboxd_rating'] !== null ? (float) $f['letterboxd_rating'] : null,
+            ];
         }
 
         return $films;

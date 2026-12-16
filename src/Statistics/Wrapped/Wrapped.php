@@ -145,7 +145,7 @@ final readonly class Wrapped
 
             $scored = [];
             $leanings = [];
-            $hot = [];
+            $againstOthers = [];
             $letterboxd = [];
             $byGenre = [];
             foreach ($mine as $slug => $score) {
@@ -158,7 +158,7 @@ final readonly class Wrapped
                     $leanings[] = $score - $this->mean(array_values($others));
                 }
                 if (count($all) >= $this->quorum) {
-                    $hot[] = $film;
+                    $againstOthers[] = new ScoredFilm($slug, $film->title, $score, round($this->mean(array_values($others)), 1));
                 }
                 if ($films[$slug]['letterboxd'] !== null) {
                     $letterboxd[] = new LetterboxdGap($slug, $film->title, (float) $score, round($films[$slug]['letterboxd'] * 2, 1));
@@ -178,7 +178,7 @@ final readonly class Wrapped
             $score = static fn (ScoredFilm $f): int => $f->score;
             $favorites = $this->ties($scored, $score, true);
             $leastFavorites = $this->ties($scored, $score, false);
-            $deviation = static fn (ScoredFilm $f): float => round(abs($f->score - $f->average), 1);
+            $lead = static fn (ScoredFilm $f): float => round($f->score - $f->average, 1);
             $distance = static fn (LetterboxdGap $g): float => round(abs($g->ours - $g->letterboxd), 1);
 
             $ownPicks = array_values(array_filter($picks, static fn (YearPick $p): bool => $p->username === $m['username']));
@@ -198,7 +198,8 @@ final readonly class Wrapped
                 $reviews[$m['username']] ?? 0,
                 $favorites,
                 $leastFavorites === $favorites ? [] : $leastFavorites,
-                array_values(array_filter($this->ties($hot, $deviation, true), static fn (ScoredFilm $f): bool => $deviation($f) > 0)),
+                array_values(array_filter($this->ties($againstOthers, $lead, true), static fn (ScoredFilm $f): bool => $lead($f) > 0)),
+                array_values(array_filter($this->ties($againstOthers, $lead, false), static fn (ScoredFilm $f): bool => $lead($f) < 0)),
                 $this->ties($genres, static fn (TagFigure $t): float => (float) $t->average, true),
                 $ownPicks,
                 $qualified === [] ? null : round($this->mean(array_map(static fn (YearPick $p): float => (float) $p->average, $qualified)), 1),

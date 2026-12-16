@@ -1,4 +1,4 @@
-import { esc, posterSrc, pluralWith } from '../helpers.js';
+import { backdropSrc, esc, posterSrc, pluralWith } from '../helpers.js';
 
 let keys = null;
 
@@ -93,12 +93,14 @@ function screen(year, step) {
     if (phase === 0) return `<div class="ceremony__center">${heading}</div>`;
 
     const revealed = phase === 2;
+    const still = revealed ? nomination.nominees.find((nominee) => nominee.winner && nominee.slug) : undefined;
     const cards = [...nomination.nominees]
         .sort((a, b) => a.name.localeCompare(b.name, 'ru'))
         .map((nominee) => nomineeCard(nominee, revealed))
         .join('');
 
     return `
+    ${still ? `<img class="ceremony__still" src="${backdropSrc(still.slug)}" alt="">` : ''}
     <div class="ceremony__top">${heading}</div>
     <ul class="ceremony__nominees ${revealed ? 'ceremony__nominees--revealed' : ''}">${cards}</ul>`;
 }

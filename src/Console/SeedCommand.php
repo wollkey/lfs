@@ -129,28 +129,41 @@ final class SeedCommand extends Command
 
     private function seedPosters(SymfonyStyle $io): void
     {
-        $fetched = 0;
+        $posters = 0;
+        $backdrops = 0;
 
         foreach ($this->films->slugs() as $slug) {
-            if ($this->posters->has($slug)) {
-                if (!$this->posters->resize($slug)) {
-                    $io->warning("Could not resize {$slug}.");
-                }
+            $hasPoster = $this->posters->has($slug);
+            if ($hasPoster && !$this->posters->resize($slug)) {
+                $io->warning("Could not resize {$slug}.");
+            }
 
+            $hasBackdrop = $this->posters->hasBackdrop($slug);
+            if ($hasPoster && $hasBackdrop) {
                 continue;
             }
 
             $film = $this->filmPage->fetch($slug);
-            if ($film?->posterUrl === null || !$this->posters->fetch($slug, $film->posterUrl)) {
-                $io->warning("No poster for {$slug}.");
-                continue;
+
+            if (!$hasPoster) {
+                if ($film?->posterUrl !== null && $this->posters->fetch($slug, $film->posterUrl)) {
+                    ++$posters;
+                } else {
+                    $io->warning("No poster for {$slug}.");
+                }
             }
 
-            ++$fetched;
+            if (!$hasBackdrop) {
+                if ($film?->backdropUrl !== null && $this->posters->fetchBackdrop($slug, $film->backdropUrl)) {
+                    ++$backdrops;
+                } else {
+                    $io->warning("No backdrop for {$slug}.");
+                }
+            }
         }
 
-        if ($fetched > 0) {
-            $io->text(sprintf('Posters: %d downloaded.', $fetched));
+        if ($posters > 0 || $backdrops > 0) {
+            $io->text(sprintf('Posters: %d downloaded, backdrops: %d.', $posters, $backdrops));
         }
     }
 }

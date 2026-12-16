@@ -46,6 +46,14 @@ final class FilmPageParserTest extends TestCase
         );
     }
 
+    public function testReadsTheBackdropStill(): void
+    {
+        self::assertSame(
+            'https://a.ltrbxd.com/resized/sm/upload/jh/el/zf/hg/drive-2022-1200-1200-675-675-crop-000000.jpg?v=9d984ce27f',
+            $this->parser->parse($this->html)->backdropUrl,
+        );
+    }
+
     public function testFallsBackToMetaTagsWithoutJsonLd(): void
     {
         $film = $this->parser->parse(<<<'HTML'
@@ -60,6 +68,7 @@ final class FilmPageParserTest extends TestCase
         self::assertSame('Stalker', $film->title);
         self::assertStringContainsString('51062-stalker', (string) $film->posterUrl);
         self::assertEquals(new FilmDetails(1979, null, null), $film->details);
+        self::assertNull($film->backdropUrl);
     }
 
     public function testMalformedJsonLdFallsBackInsteadOfThrowing(): void

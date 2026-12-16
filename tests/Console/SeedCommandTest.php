@@ -68,6 +68,20 @@ final class SeedCommandTest extends IntegrationTestCase
         self::assertSame('Drive', $this->films->find('drive-2011')?->title);
         self::assertSame([6, 2, 'lenka_penka', date('Y-m-d')], $this->slot('drive-2011'));
         self::assertFileExists($this->posterDir.'/drive-2011.jpg');
+        self::assertFileExists($this->posterDir.'/backdrops/drive-2011.jpg');
+    }
+
+    public function testBackfillsTheBackdropOfAFilmThatHasItsPoster(): void
+    {
+        $this->givenMembers('wollkey');
+        $this->givenRoundFilm(6, 'drive-2011', 1, 'wollkey');
+        $this->givenPoster('drive-2011');
+
+        $console = $this->console();
+        $console->execute(['html-dir' => $this->htmlDir]);
+
+        self::assertFileExists($this->posterDir.'/backdrops/drive-2011.jpg');
+        self::assertStringContainsString('Posters: 0 downloaded, backdrops: 1.', $console->getDisplay());
     }
 
     public function testSavesTheDetailsOfANewFilm(): void
