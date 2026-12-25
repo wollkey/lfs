@@ -608,8 +608,9 @@ body:has(.view--loading) .nav::before { background: linear-gradient(90deg, trans
     body { padding: 0 1rem 1rem; }
 
     /* Nav: brand takes the first line, links wrap onto the line below. */
-    .nav { flex-wrap: wrap; gap: 0.5rem 1.25rem; margin: 0 -1rem 1.75rem; padding: 1rem 1.25rem; }
+    .nav { flex-wrap: wrap; justify-content: space-between; gap: 0.5rem 0.5rem; margin: 0 -1rem 1.75rem; padding: 1rem 1.25rem; }
     .nav__brand { width: 100%; margin-right: 0; }
+    .nav__link { font-size: 0.9rem; }
 
     /* Hero: tagline + totals on top, the mascot's line, then him resting on the bottom edge. */
     .hero { grid-template-columns: minmax(0, 1fr); grid-template-areas: "text" "speech" "cast"; justify-items: center; row-gap: 1rem; padding: 1.5rem 1rem 0; }
@@ -671,4 +672,10 @@ body:has(.view--loading) .nav::before { background: linear-gradient(90deg, trans
 
     .rules h1 { font-size: 2.2rem; }
     .rules h2 { font-size: 1.6rem; margin-top: 2rem; padding-top: 1.25rem; }
+}
+
+/* ── Narrowest phones: the nav links still fit on one line ── */
+@media (max-width: 359px) {
+    .nav { column-gap: 0.4rem; padding-inline: 1rem; }
+    .nav__link { font-size: 0.8rem; }
 }
