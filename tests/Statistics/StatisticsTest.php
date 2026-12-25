@@ -50,6 +50,51 @@ final class StatisticsTest extends IntegrationTestCase
         self::assertSame('qualified', $film?->slug);
     }
 
+    public function testOverviewShowsTheNewestPickEvenBeforeAnyoneRatedIt(): void
+    {
+        $this->givenMembers('al1vka', 'christallisme');
+        $this->givenRound(1);
+        $this->givenFilmRatedBy('earlier', ['al1vka' => 6, 'christallisme' => 8]);
+        $this->givenFilmRatedBy('first-pick', ['al1vka' => 7]);
+        $this->givenFilmRatedBy('newest', []);
+        $this->rounds->addFilm(1, 'earlier', 'al1vka', 1, '2026-02-02');
+        $this->rounds->addFilm(1, 'first-pick', 'christallisme', 2, '2026-02-09');
+        $this->rounds->addFilm(1, 'newest', 'al1vka', 3, '2026-02-16');
+
+        $film = $this->statistics(quorum: 2)->overview('2026-02-18')->nowWatching;
+
+        self::assertSame('newest', $film?->slug);
+        self::assertSame('2026-02-16', $film->pickedOn);
+        self::assertSame([], $film->ratings);
+    }
+
+    public function testOverviewStopsShowingTheFilmTheDayAfterItsRoundEnded(): void
+    {
+        $this->givenMembers('al1vka', 'christallisme', 'vika');
+        $this->givenRound(1, '2026-02-01', '2026-02-15');
+        $this->givenFilmRatedBy('last', []);
+        $this->rounds->addFilm(1, 'last', 'al1vka', 1, '2026-02-09');
+
+        self::assertSame('last', $this->statistics()->overview('2026-02-15')->nowWatching?->slug);
+        self::assertNull($this->statistics()->overview('2026-02-16')->nowWatching);
+    }
+
+    public function testOverviewStopsShowingAFilmTwoWeeksAfterItWasPicked(): void
+    {
+        $this->givenMembers('al1vka', 'christallisme', 'vika');
+        $this->givenRound(1);
+        $this->givenFilmRatedBy('latest', []);
+        $this->rounds->addFilm(1, 'latest', 'al1vka', 1, '2026-02-09');
+
+        self::assertSame('latest', $this->statistics()->overview('2026-02-22')->nowWatching?->slug);
+        self::assertNull($this->statistics()->overview('2026-02-23')->nowWatching);
+    }
+
+    public function testOverviewHasNothingBeingWatchedBeforeTheFirstPick(): void
+    {
+        self::assertNull($this->statistics()->overview()->nowWatching);
+    }
+
     public function testBestFilmIgnoresFilmsBelowQuorum(): void
     {
         $this->givenMembers('wollkey', 'lenka_penka', 'vika');

@@ -16,6 +16,6 @@ final readonly class OverviewController
 
     public function __invoke(): Overview
     {
-        return $this->stats->overview();
+        return $this->stats->overview(new \DateTimeImmutable('today')->format('Y-m-d'));
     }
 }

@@ -1,4 +1,4 @@
-import {posterImg, posterSrc, backdropSrc, letterboxdLink, pluralWith, plural, esc, filmUrl, memberUrl} from '../helpers.js';
+import {posterImg, posterSrc, backdropSrc, letterboxdLink, pluralWith, plural, esc, filmUrl, memberUrl, dayAndMonth} from '../helpers.js';
 
 function num(value) {
     return value === null ? '—' : value;
@@ -213,6 +213,64 @@ function speak(root, totals) {
     });
 }
 
+function sundayAfter(isoDate) {
+    const [y, m, d] = isoDate.split('-').map(Number);
+    const date = new Date(y, m - 1, d);
+    date.setDate(d + (7 - date.getDay()) % 7);
+    return date;
+}
+
+// The newest pick: while its week runs, who has already seen it and when it is discussed;
+// once the week is over it stays as the last film. Scores are left out so nobody is swayed before watching.
+function nowWatching(film) {
+    if (film === null) return '';
+
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const discussion = sundayAfter(film.pickedOn);
+    const current = today <= discussion;
+
+    const crowd = [
+        ...film.ratings.map((r) => ({name: r.displayName, seen: true})),
+        ...film.notWatched.map((m) => ({name: m.displayName, seen: false})),
+    ];
+    const picker = [...film.ratings, ...film.notWatched].find((m) => m.username === film.pickedBy)?.displayName ?? film.pickedBy;
+    const seen = film.ratings.length;
+
+    const meta = [];
+    if (film.round !== null) meta.push(`Круг ${film.round}`);
+    if (picker !== null) meta.push(`выбрал ${esc(picker)}`);
+    meta.push(`с ${dayAndMonth(film.pickedOn)}`);
+
+    const when = discussion.getTime() === today.getTime()
+        ? 'Обсуждаем сегодня вечером'
+        : `Обсуждаем ${discussion.toLocaleDateString('ru-RU', {weekday: 'long', day: 'numeric', month: 'long'}).replace(/^(\S+), /, 'в $1, ')}`;
+    const count = seen === 0
+        ? 'Оценок пока нет'
+        : `Оценили ${seen} из ${crowd.length}`;
+    const verdict = !current && film.average !== null
+        ? `<span class="now__avg">${film.average}</span>`
+        : '';
+
+    return `
+    <h2 class="section-title rise" style="--i: 1">${current ? '<span class="now__rec"></span>Сейчас смотрим' : 'Последний фильм'}</h2>
+    <a class="now rise" style="--i: 1; --still: url(${esc(JSON.stringify(backdropSrc(film.slug)))})" href="${filmUrl(film.slug)}">
+      ${posterImg(film, 'poster--now')}
+      <div class="now__info">
+        <p class="now__meta">${meta.join(' · ')}</p>
+        <h3 class="now__title">${esc(film.title)}</h3>
+        ${current ? `<p class="now__when">${when}</p>` : ''}
+        <div class="now__crowd">
+          ${verdict}
+          <span class="now__count">${count}</span>
+          <ul class="now__faces">
+            ${crowd.map((m) => `<li class="now__face${m.seen ? ' now__face--seen' : ''}">${esc(m.name)}</li>`).join('')}
+          </ul>
+        </div>
+      </div>
+    </a>`;
+}
+
 function replay(el, className) {
     el.classList.remove(className);
     void el.offsetWidth;
@@ -293,20 +351,22 @@ export async function render(root) {
       </div>
     </section>
 
-    <h2 class="section-title rise" style="--i: 1">Фильмы</h2>
-    <section class="cards rise" style="--i: 1">
+    ${nowWatching(data.nowWatching)}
+
+    <h2 class="section-title rise" style="--i: 2">Фильмы</h2>
+    <section class="cards rise" style="--i: 2">
       ${filmCard(['Лучший фильм', 'Лучшие фильмы'], data.bestFilm)}
       ${filmCard(['Худший фильм', 'Худшие фильмы'], data.worstFilm)}
     </section>
 
-    <h2 class="section-title rise" style="--i: 2">Консенсус</h2>
-    <section class="cards rise" style="--i: 2">
+    <h2 class="section-title rise" style="--i: 3">Консенсус</h2>
+    <section class="cards rise" style="--i: 3">
       ${filmCard(['Самый спорный', 'Самые спорные'], data.mostDivisive, 'расхождение')}
       ${filmCard(['Полное согласие', 'Полное согласие'], data.mostAgreed, 'расхождение')}
     </section>
 
-    <h2 class="section-title rise" style="--i: 3">Участники</h2>
-    <section class="cards rise" style="--i: 3">
+    <h2 class="section-title rise" style="--i: 4">Участники</h2>
+    <section class="cards rise" style="--i: 4">
       ${memberCard(
         ['Самый активный', 'Самые активные'],
         active,

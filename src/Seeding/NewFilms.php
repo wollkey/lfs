@@ -44,9 +44,11 @@ final readonly class NewFilms
     }
 
     /**
+     * Films are picked on Mondays, so one added later in the week is dated the Monday of that week.
+     *
      * @return array{slug: string, title: string, round: int, position: int, picker: ?string}|null
      */
-    public function add(string $slug, string $pickedOn): ?array
+    public function add(string $slug, string $addedOn): ?array
     {
         $film = $this->page->fetch($slug);
         if ($film === null) {
@@ -64,6 +66,7 @@ final readonly class NewFilms
         $slot = $this->rounds->slotOf($slug) ?? $this->nextSlot();
 
         $this->rounds->ensure($slot['round']);
+        $pickedOn = new \DateTimeImmutable($addedOn)->modify('monday this week')->format('Y-m-d');
         $this->rounds->addFilm($slot['round'], $slug, $slot['picker'], $slot['position'], $pickedOn);
 
         return ['slug' => $slug, 'title' => $film->title, ...$slot];

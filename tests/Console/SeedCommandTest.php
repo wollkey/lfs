@@ -67,7 +67,7 @@ final class SeedCommandTest extends IntegrationTestCase
         self::assertSame(Command::SUCCESS, $console->execute(['html-dir' => $this->htmlDir]));
 
         self::assertSame('Drive', $this->films->find('drive-2011')?->title);
-        self::assertSame([6, 2, 'lenka_penka', date('Y-m-d')], $this->slot('drive-2011'));
+        self::assertSame([6, 2, 'lenka_penka', $this->thisMonday()], $this->slot('drive-2011'));
         self::assertFileExists($this->posterDir.'/drive-2011.jpg');
         self::assertFileExists($this->posterDir.'/backdrops/drive-2011.jpg');
     }
@@ -143,7 +143,7 @@ final class SeedCommandTest extends IntegrationTestCase
         $console = $this->console();
         $console->execute(['html-dir' => $this->htmlDir]);
 
-        self::assertSame([7, 1, 'wollkey', date('Y-m-d')], $this->slot('drive-2011'));
+        self::assertSame([7, 1, 'wollkey', $this->thisMonday()], $this->slot('drive-2011'));
     }
 
     public function testPickerIsWhoeverHasNotPickedInThisRoundYet(): void
@@ -201,7 +201,7 @@ final class SeedCommandTest extends IntegrationTestCase
 
         $this->console()->execute(['html-dir' => $this->htmlDir]);
 
-        self::assertSame([7, 1, 'lenka_penka', date('Y-m-d')], $this->slot('drive-2011'));
+        self::assertSame([7, 1, 'lenka_penka', $this->thisMonday()], $this->slot('drive-2011'));
     }
 
     public function testPlacesAFilmThatTheListPageAlreadyInsertedIntoFilms(): void
@@ -214,7 +214,7 @@ final class SeedCommandTest extends IntegrationTestCase
 
         $this->console()->execute(['html-dir' => $this->htmlDir]);
 
-        self::assertSame([6, 2, 'lenka_penka', date('Y-m-d')], $this->slot('drive-2011'));
+        self::assertSame([6, 2, 'lenka_penka', $this->thisMonday()], $this->slot('drive-2011'));
     }
 
     public function testImportsRatingsFromFriendsAndActivity(): void
@@ -309,6 +309,21 @@ final class SeedCommandTest extends IntegrationTestCase
         self::assertSame(7, $this->ratings->findScore('citizen-kane', 'atomic_rage'));
         self::assertCount(1, $this->ratings->scores());
         self::assertStringContainsString('not a club member', $console->getDisplay());
+    }
+
+    public function testAFilmAddedMidweekIsDatedTheMondayItWasPickedOn(): void
+    {
+        $this->givenMembers('wollkey', 'lenka_penka');
+
+        $newFilms = new NewFilms(new FilmPage($this->downloader, new FilmPageParser()), $this->films, $this->members, $this->rounds);
+        $newFilms->add('drive-2011', '2026-12-24');
+
+        self::assertSame('2026-12-21', $this->slot('drive-2011')[3]);
+    }
+
+    private function thisMonday(): string
+    {
+        return new \DateTimeImmutable('monday this week')->format('Y-m-d');
     }
 
     private function givenKnownFilm(string $slug): void

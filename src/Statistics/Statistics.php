@@ -125,7 +125,7 @@ final readonly class Statistics
         );
     }
 
-    public function overview(): Overview
+    public function overview(?string $today = null): Overview
     {
         $t = $this->pdo->query(<<<SQL
                 SELECT
@@ -153,6 +153,7 @@ final readonly class Statistics
             $this->topFilms($rated, static fn (RatedFilm $f) => $f->stdDev, false),
             $this->mostActiveMembers($members),
             $this->bestCurators($members),
+            $this->nowWatching($today ?? date('Y-m-d')),
         );
     }
 
@@ -613,6 +614,33 @@ final readonly class Statistics
         }
 
         return $matches;
+    }
+
+    /**
+     * Nothing is being watched once the newest pick's round has ended, from the day after its
+     * ended_on, or once two weeks have passed since the pick: no film runs longer than that.
+     */
+    private function nowWatching(string $today): ?FilmDetail
+    {
+        $latest = $this->fetchOne(<<<SQL
+                SELECT rf.film_slug, rf.picked_on, rd.ended_on
+                FROM round_films rf
+                JOIN rounds rd ON rd.number = rf.round_number
+                ORDER BY rf.picked_on DESC, rf.round_number DESC, rf.position DESC
+                LIMIT 1
+            SQL, []);
+
+        if ($latest === null) {
+            return null;
+        }
+
+        $ended = $latest['ended_on'] !== null && $latest['ended_on'] < $today;
+        $expired = new \DateTimeImmutable($latest['picked_on'])->modify('+14 days')->format('Y-m-d') <= $today;
+        if ($ended || $expired) {
+            return null;
+        }
+
+        return $this->filmDetail($latest['film_slug']);
     }
 
     /**

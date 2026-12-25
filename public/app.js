@@ -108,7 +108,7 @@ document.addEventListener('click', (event) => {
 
     event.preventDefault();
     const poster = url.pathname.startsWith('/films/')
-        ? link.closest('.film, .card__body')?.querySelector('.poster') ?? null
+        ? link.closest('.film, .card__body, .now')?.querySelector('.poster') ?? null
         : null;
     navigate(url.pathname + url.hash, poster);
 });
