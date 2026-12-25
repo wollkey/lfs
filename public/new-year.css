@@ -1,0 +1,17 @@
+/* New Year decorations, see new-year.js. Seasonal: delete together with it. */
+
+.ny-garland { position: absolute; top: calc(100% - 3px); left: 0; pointer-events: none; overflow: visible; }
+.ny-bulb { filter: drop-shadow(0 0 3px currentColor) drop-shadow(0 0 8px currentColor); animation: ny-twinkle 2.5s ease-in-out infinite alternate; }
+@keyframes ny-twinkle { from { opacity: 0.35; filter: drop-shadow(0 0 1px currentColor); } }
+
+.ny-hat { position: absolute; left: 42%; top: -9%; width: 24%; rotate: 19deg; transform-origin: 40% 80%; overflow: visible; filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.6)); animation: ny-hat-sway 5s ease-in-out infinite; }
+@keyframes ny-hat-sway { 50% { rotate: 23deg; } }
+
+.ny-snow { position: absolute; inset: 0; z-index: 2; overflow: hidden; pointer-events: none; container-type: size; }
+.ny-snow span { position: absolute; top: -6px; border-radius: 50%; background: #fff; box-shadow: 0 0 4px rgba(255, 255, 255, 0.6); animation-name: ny-fall, ny-drift; animation-timing-function: linear, ease-in-out; animation-iteration-count: infinite; animation-direction: normal, alternate; }
+@keyframes ny-fall { to { translate: 0 calc(100cqh + 12px); } }
+@keyframes ny-drift { from { transform: translateX(-10px); } to { transform: translateX(10px); } }
+
+@media (prefers-reduced-motion: reduce) {
+    .ny-bulb, .ny-hat { animation: none; }
+}

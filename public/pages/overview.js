@@ -212,6 +212,48 @@ function speak(root, totals) {
     });
 }
 
+function replay(el, className) {
+    el.classList.remove(className);
+    void el.offsetWidth;
+    el.classList.add(className);
+}
+
+// He blinks every few seconds, his lens follows the pointer, and a click makes it flash.
+// Everything stops by itself once the overview is left and the mascot is gone.
+function animate(mascot) {
+    const eye = mascot.querySelector('.mascot__eye');
+
+    const blink = () => {
+        if (!mascot.isConnected) return;
+        replay(mascot, 'mascot--blink');
+        setTimeout(blink, 3500 + Math.random() * 5000);
+    };
+    setTimeout(blink, 2500);
+
+    mascot.closest('button').addEventListener('click', () => replay(mascot, 'mascot--flash'));
+
+    if (!matchMedia('(pointer: fine)').matches) return;
+
+    let frame = 0;
+    const look = (event) => {
+        if (!mascot.isConnected) {
+            removeEventListener('pointermove', look);
+            return;
+        }
+        cancelAnimationFrame(frame);
+        frame = requestAnimationFrame(() => {
+            const box = eye.getBoundingClientRect();
+            const dx = event.clientX - (box.left + box.width / 2);
+            const dy = event.clientY - (box.top + box.height / 2);
+            const pull = Math.min(1, Math.hypot(dx, dy) / 300);
+            const angle = Math.atan2(dy, dx);
+            mascot.style.setProperty('--gaze-x', (Math.cos(angle) * pull).toFixed(3));
+            mascot.style.setProperty('--gaze-y', (Math.sin(angle) * pull).toFixed(3));
+        });
+    };
+    addEventListener('pointermove', look);
+}
+
 export async function render(root) {
     const response = await fetch('/api/overview');
     if (!response.ok) throw new Error(`API статус ${response.status}`);
@@ -238,7 +280,14 @@ export async function render(root) {
       </div>
       <div class="hero__cast">
         <button class="hero__mascot-btn" type="button" aria-label="Факт о клубе">
-          <img class="hero__mascot" src="/mascot.png" alt="">
+          <span class="mascot hero__mascot">
+            <img class="mascot__body" src="/mascot/body.webp" alt="">
+            <span class="mascot__head">
+              <img class="mascot__layer" src="/mascot/head.webp" alt="">
+              <span class="mascot__eye"><img src="/mascot/eye.webp" alt=""><span class="mascot__iris"></span></span>
+              <span class="mascot__beam"></span>
+            </span>
+          </span>
         </button>
       </div>
     </section>
@@ -275,5 +324,6 @@ export async function render(root) {
 
     if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
         root.querySelectorAll('.stat__num[data-count]').forEach((el) => countUp(el));
+        animate(root.querySelector('.mascot'));
     }
 }

@@ -52,6 +52,7 @@ function renderCurrent() {
     highlightNav(path);
 
     if (matched === null) {
+        view.classList.remove('view--loading');
         view.innerHTML = `
         <section class="film-break">
           <div class="film-break__frame"></div>

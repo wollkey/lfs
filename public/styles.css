@@ -90,12 +90,35 @@ body::after {
     border-radius: 16px;
     overflow: hidden;
 }
-.hero__mascot { display: block; height: 180px; width: auto; }
+.hero__mascot { --mascot-h: 180px; display: block; height: var(--mascot-h); width: calc(var(--mascot-h) * 700 / 466); }
 .hero__cast { grid-area: cast; }
 .hero__mascot-btn { display: block; padding: 0; border: none; background: none; cursor: pointer; }
 .hero__mascot-btn:focus-visible { outline-offset: -2px; }
 .hero__mascot { transition: filter 0.2s; }
 .hero__mascot-btn:hover .hero__mascot { filter: brightness(1.1) drop-shadow(0 0 18px rgba(224, 160, 77, 0.25)); }
+
+/* The mascot in three layers: he breathes, now and then cocks his head, and his lens is an eye
+   that follows the pointer, blinks with its diaphragm and flashes a beam onto his line when clicked. */
+@property --aperture { syntax: '<number>'; inherits: false; initial-value: 110; }
+.mascot { position: relative; }
+.mascot img { position: absolute; inset: 0; width: 100%; height: 100%; }
+.mascot__body { transform-origin: 50% 100%; animation: breathe 5s ease-in-out infinite; }
+.mascot__head { position: absolute; inset: 0; transform-origin: 50% 52.6%; animation: head-bob 5s ease-in-out infinite, head-tilt 13s ease-in-out 3s infinite; }
+.mascot__eye { position: absolute; left: 49%; top: 30.26%; width: 9.14%; height: 13.73%; border-radius: 50%; overflow: hidden; }
+.mascot__eye img { translate: calc(var(--gaze-x, 0) * 9%) calc(var(--gaze-y, 0) * 9%); transition: translate 0.25s ease-out; }
+.mascot__eye::after { content: ''; position: absolute; inset: 0; border-radius: 50%; background: radial-gradient(circle, rgba(255, 120, 50, 0.55), transparent 70%); mix-blend-mode: screen; opacity: 0; animation: lens-glow 4s ease-in-out infinite; }
+.mascot__iris { position: absolute; inset: 0; z-index: 1; background: radial-gradient(circle closest-side, transparent calc(var(--aperture) * 1%), #030407 calc(var(--aperture) * 1% + 2%)); }
+.mascot--blink .mascot__iris { animation: blink 0.34s ease-in-out; }
+.mascot--flash .mascot__eye { animation: flash 0.9s ease-out; }
+.mascot__beam { position: absolute; right: 46.43%; top: 7%; width: 210%; height: 60%; pointer-events: none; opacity: 0; transform-origin: 100% 50%; clip-path: polygon(100% 46%, 100% 54%, 0 0, 0 100%); background: linear-gradient(to left, rgba(255, 205, 140, 0.6), rgba(255, 190, 110, 0.14) 55%, transparent); filter: blur(5px); mix-blend-mode: screen; }
+.mascot--flash .mascot__beam { animation: project 1.2s ease-out; }
+@keyframes breathe { 50% { scale: 1.006 1.014; } }
+@keyframes head-bob { 50% { translate: 0 -0.66%; } }
+@keyframes head-tilt { 0%, 34%, 100% { rotate: 0deg; } 42%, 55% { rotate: -2.5deg; } 63% { rotate: 1deg; } 70% { rotate: 0deg; } }
+@keyframes lens-glow { 50% { opacity: 1; } }
+@keyframes blink { 45%, 55% { --aperture: 0; } }
+@keyframes flash { 15% { filter: brightness(2.2) drop-shadow(0 0 10px #ff7a30); } }
+@keyframes project { 0% { opacity: 0; scale: 0.2 0.6; } 20% { opacity: 1; scale: 1 1; } 100% { opacity: 0; scale: 1 1; } }
 
 /* The mascot's line, typed out beside him like dialogue in a screenplay. */
 .hero__speech { grid-area: speech; align-self: center; justify-self: end; max-width: 340px; padding-bottom: 1.5rem; text-align: right; }
@@ -116,7 +139,8 @@ body::after {
 .hero__mascot { animation: rise-into-frame 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) 0.35s both; }
 .rise { animation: rise 0.6s ease-out calc(0.25s + var(--i) * 0.08s) both; }
 @media (prefers-reduced-motion: reduce) {
-    .hero, .hero__mascot, .rise, .hero__caret { animation: none; }
+    .hero, .hero__mascot, .rise, .hero__caret, .mascot *, .mascot ::after { animation: none !important; }
+    .mascot__eye img { transition: none; }
 }
 
 /* Page changes cross-fade like a cut; a film's poster flies into the film page header. */
@@ -224,6 +248,9 @@ body::after {
 
 .nav { position: sticky; top: 0; z-index: 10; display: flex; align-items: baseline; gap: 1.5rem; margin: 0 -2rem 2.5rem; padding: 1.25rem 2rem; background: rgba(14, 14, 16, 0.72); backdrop-filter: blur(12px) saturate(140%); -webkit-backdrop-filter: blur(12px) saturate(140%); border-bottom: 1px solid var(--border); }
 .nav::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 2px; background: linear-gradient(90deg, transparent 0%, var(--accent) 50%, transparent 100%); }
+/* While a page loads, the projector line runs: a bright spot sweeps across it like a reel turning. */
+body:has(.view--loading) .nav::before { background: linear-gradient(90deg, transparent 0%, var(--accent) 50%, transparent 100%) 0 0 / 40% 100% no-repeat, linear-gradient(90deg, transparent, rgba(224, 160, 77, 0.35), transparent); animation: reel 0.9s linear infinite; }
+@keyframes reel { from { background-position: -60% 0, 0 0; } to { background-position: 160% 0, 0 0; } }
 .nav__brand { font-family: var(--serif); font-size: 1.3rem; font-weight: 600; letter-spacing: 0.03em; margin-right: auto; color: var(--text); text-decoration: none; transition: color 0.2s, text-shadow 0.2s; }
 .nav__brand:hover { color: #f2d3a0; text-shadow: 0 0 18px rgba(224, 160, 77, 0.45); }
 .nav__link { color: var(--muted); text-decoration: none; font-size: 0.95rem; }
@@ -313,11 +340,13 @@ body::after {
 .back-link { color: var(--muted); text-decoration: none; font-size: 0.9rem; }
 .back-link:hover { color: var(--accent); }
 
-.poster { display: block; border-radius: 6px; background: #26262c; }
+.poster { display: block; border-radius: 6px; background: #26262c; transition: transform 0.25s ease-out, box-shadow 0.25s ease-out; }
+.film:hover .poster, .card__body a:hover .poster { transform: translateY(-2px) scale(1.05); box-shadow: 0 8px 18px -6px rgba(0, 0, 0, 0.8), 0 0 0 1px rgba(224, 160, 77, 0.35); }
 .poster--sm { width: 46px; height: auto; }
 .poster--card { width: 64px; height: auto; }
 
-/* Opening shot: the poster itself, blurred and dimmed, lights the header from behind. */
+/* Opening shot: the film's own still fills the header, darkened towards the title, and drifts
+   in slowly like the first frame of a film; the blurred poster stays beneath for a film without one. */
 .film-detail__head {
     position: relative;
     isolation: isolate;
@@ -325,6 +354,7 @@ body::after {
     gap: 2rem;
     align-items: flex-end;
     margin-bottom: 2.5rem;
+    min-height: 340px;
     padding: 3rem 2rem 2rem;
     background: var(--panel);
     border: 1px solid var(--border);
@@ -341,8 +371,15 @@ body::after {
 .film-detail__head::after {
     inset: 0;
     background:
-        radial-gradient(ellipse at 30% 40%, transparent 30%, rgba(0, 0, 0, 0.55) 100%),
-        linear-gradient(180deg, transparent 40%, rgba(14, 14, 16, 0.7) 100%);
+        linear-gradient(90deg, rgba(14, 14, 16, 0.9) 0%, rgba(14, 14, 16, 0.6) 40%, rgba(14, 14, 16, 0.3) 100%),
+        linear-gradient(180deg, rgba(14, 14, 16, 0.25) 0%, transparent 35%, rgba(14, 14, 16, 0.85) 100%),
+        var(--still, none) center 30% / cover no-repeat;
+    animation: still-drift 14s ease-out both;
+}
+@keyframes still-drift { from { transform: scale(1.08); } }
+@media (prefers-reduced-motion: reduce) {
+    .film-detail__head::after, body:has(.view--loading) .nav::before { animation: none; }
+    .poster { transition: none; }
 }
 .poster--lg { view-transition-name: poster; width: 160px; height: auto; flex-shrink: 0; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08), 0 12px 32px rgba(0, 0, 0, 0.6); }
 .film-detail__meta { display: flex; flex-direction: column; min-width: 0; }
@@ -544,12 +581,13 @@ body::after {
     .hero__tagline { max-width: 17rem; }
     .hero .totals { display: grid; grid-template-columns: repeat(2, auto); row-gap: 1rem; }
     .hero .stat:nth-child(odd) { padding-left: 0; border-left: none; }
-    .hero__mascot { height: 150px; }
+    .hero__mascot { --mascot-h: 150px; }
     .hero__line { font-size: 1.2rem; }
 }
 
 /* ── Tablets: too narrow for a row, so the hero stacks as on phones ── */
 @media (min-width: 641px) and (max-width: 959px) {
+    .mascot__beam { display: none; }
     .hero { grid-template-columns: minmax(0, 1fr); grid-template-areas: "text" "speech" "cast"; justify-items: center; row-gap: 1.25rem; }
     .hero__text { align-items: center; text-align: center; padding-bottom: 0; }
     .hero__speech { justify-self: center; max-width: 440px; min-height: 2.6em; padding-bottom: 0; text-align: center; }
@@ -557,6 +595,7 @@ body::after {
 
 /* ── Mobile (phones & small tablets) ── */
 @media (max-width: 640px) {
+    .mascot__beam { display: none; }
     /* Less side padding so blocks don't crowd the screen edges. */
     body { padding: 0 1rem 1rem; }
 
@@ -569,7 +608,7 @@ body::after {
     .hero__text { align-items: stretch; width: 100%; text-align: center; padding-bottom: 0; }
     .hero__speech { justify-self: center; padding: 0 0.5rem; text-align: center; min-height: 2.6em; font-size: 1.15rem; }
     .hero__line { font-size: inherit; }
-    .hero__mascot { height: 160px; }
+    .hero__mascot { --mascot-h: 160px; }
     /* On mobile the grid spaces the stats; drop the desktop divider treatment. */
     .hero .totals { gap: 0.75rem; }
     .hero .stat { padding: 0; }
