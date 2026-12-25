@@ -1,4 +1,4 @@
-import {posterImg, posterSrc, letterboxdLink, pluralWith, plural, esc, filmUrl, memberUrl} from '../helpers.js';
+import {posterImg, posterSrc, backdropSrc, letterboxdLink, pluralWith, plural, esc, filmUrl, memberUrl} from '../helpers.js';
 
 function num(value) {
     return value === null ? '—' : value;
@@ -34,7 +34,7 @@ function filmCard([one, many], films, statLabel = null) {
     }
 
     return `
-    <article class="card card--film" style="--backdrop: url(${esc(JSON.stringify(posterSrc(films[0].slug)))})">
+    <article class="card card--film" style="--backdrop: url(${esc(JSON.stringify(posterSrc(films[0].slug)))}); --still: url(${esc(JSON.stringify(backdropSrc(films[0].slug)))})">
       <p class="card__label">${films.length > 1 ? many : one}</p>
       <div class="card__films">${films.map((f) => filmBlock(f, statLabel)).join('')}</div>
     </article>`;
@@ -65,6 +65,7 @@ function memberCard([one, many], members, value, meta) {
 
     return `
     <article class="card card--member">
+      <span class="card__watermark" aria-hidden="true">${esc(members[0].displayName)}</span>
       <p class="card__label">${members.length > 1 ? many : one}</p>
       <div class="card__members">${members.map((m) => memberBlock(m, value, meta)).join('')}</div>
     </article>`;
