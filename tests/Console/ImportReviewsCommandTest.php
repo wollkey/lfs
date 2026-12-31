@@ -6,7 +6,6 @@ namespace App\Tests\Console;
 
 use App\Console\ImportReviewsCommand;
 use App\Domain\Film;
-use App\Domain\ReviewSource;
 use App\Reviewing\Classifier;
 use App\Reviewing\Verdict;
 use App\Reviewing\Watermark;
@@ -24,8 +23,6 @@ use Symfony\Component\Console\Tester\CommandTester;
 #[CoversClass(ImportReviewsCommand::class)]
 final class ImportReviewsCommandTest extends IntegrationTestCase
 {
-    private const int STALKER_ANNOUNCEMENT = 500;
-
     private string $dir;
 
     protected function setUp(): void
@@ -44,49 +41,14 @@ final class ImportReviewsCommandTest extends IntegrationTestCase
         rmdir($this->dir);
     }
 
-    public function testAPinnedAnnouncementLetsTheNextReplyLandOnItsOwn(): void
-    {
-        $this->givenClub();
-        $this->givenLink('christallisme', 4242);
-
-        $this->given($this->announcement());
-        $this->given($this->message(4242, 'Повторный просмотр дался легче.', replyTo: self::STALKER_ANNOUNCEMENT));
-
-        $console = $this->console();
-
-        self::assertSame(Command::SUCCESS, $console->execute([]));
-
-        $review = $this->reviews->find('stalker', 'christallisme');
-        self::assertNotNull($review);
-        self::assertSame('Повторный просмотр дался легче.', $review->body);
-        self::assertSame(ReviewSource::Telegram, $review->source);
-        self::assertSame(321, $review->telegramMessageId);
-    }
-
-    public function testALetterboxdLinkIsEnoughOnItsOwn(): void
-    {
-        $this->givenClub();
-        $this->givenLink('christallisme', 4242);
-
-        $this->given($this->message(
-            4242,
-            'Отличное кино https://letterboxd.com/film/stalker/',
-            urls: ['https://letterboxd.com/film/stalker/'],
-        ));
-
-        self::assertSame(Command::SUCCESS, $this->console()->execute([]));
-        self::assertNotNull($this->reviews->find('stalker', 'christallisme'));
-    }
-
     public function testAnUnknownAuthorIsMappedOnceAndRemembered(): void
     {
         $this->givenClub();
 
-        $this->given($this->announcement());
-        $this->given($this->message(4242, 'Мне не зашло совсем.', replyTo: self::STALKER_ANNOUNCEMENT));
+        $this->given($this->message(4242, 'Мне не зашло совсем.'));
 
-        $console = $this->console();
-        $console->setInputs(['Christallisme (@christallisme)']);
+        $console = $this->console(new FixedVerdicts([321 => new Verdict(true, 'stalker')]));
+        $console->setInputs(['Christallisme (@christallisme)', '']);
 
         self::assertSame(Command::SUCCESS, $console->execute([]));
 
@@ -100,13 +62,11 @@ final class ImportReviewsCommandTest extends IntegrationTestCase
         $this->films->save(new Film('alien', 'Alien'));
         $this->rounds->addFilm(6, 'alien', 'al1vka', 2, '2026-09-08');
 
-        $this->given($this->announcement());
-        $this->given($this->announcement('alien', 501));
-        $this->given($this->message(4242, 'Первый отзыв.', replyTo: self::STALKER_ANNOUNCEMENT, messageId: 321));
-        $this->given($this->message(4242, 'Второй отзыв.', replyTo: 501, messageId: 322));
+        $this->given($this->message(4242, 'Первый отзыв.', messageId: 321));
+        $this->given($this->message(4242, 'Второй отзыв.', messageId: 322));
 
-        $console = $this->console();
-        $console->setInputs(['Christallisme (@christallisme)']);
+        $console = $this->console(new FixedVerdicts([321 => new Verdict(true, 'stalker'), 322 => new Verdict(true, 'alien')]));
+        $console->setInputs(['Christallisme (@christallisme)', '', '']);
 
         self::assertSame(Command::SUCCESS, $console->execute([]));
 
@@ -125,6 +85,7 @@ final class ImportReviewsCommandTest extends IntegrationTestCase
         $console->setInputs(['']);
 
         self::assertSame(Command::SUCCESS, $console->execute([]));
+        self::assertStringNotContainsString('неизвестен', $console->getDisplay());
         self::assertNotNull($this->reviews->find('stalker', 'christallisme'));
     }
 
@@ -171,6 +132,23 @@ final class ImportReviewsCommandTest extends IntegrationTestCase
         self::assertStringContainsString('отсеяно моделью 1', $console->getDisplay());
     }
 
+    public function testAReminderWithAFilmLinkIsNotTakenForAReview(): void
+    {
+        $this->givenClub();
+        $this->givenLink('christallisme', 4242);
+
+        $this->given($this->message(
+            4242,
+            'Сегодня обсуждаем https://letterboxd.com/film/stalker/',
+            urls: ['https://letterboxd.com/film/stalker/'],
+        ));
+
+        $console = $this->console(new FixedVerdicts([321 => new Verdict(false, 'stalker')]));
+
+        self::assertSame(Command::SUCCESS, $console->execute([]));
+        self::assertSame([], $this->reviews->all());
+    }
+
     public function testDismissedChatterDoesNotEvenAskWhoWroteIt(): void
     {
         $this->givenClub();
@@ -197,20 +175,6 @@ final class ImportReviewsCommandTest extends IntegrationTestCase
         self::assertSame(Command::SUCCESS, $console->execute(['--ask-all' => true]));
         self::assertStringContainsString('Какой фильм?', $console->getDisplay());
         self::assertSame([], $this->reviews->all());
-    }
-
-    public function testAMessageMatchedByItsReplyIsKeptEvenIfTheModelDisagrees(): void
-    {
-        $this->givenClub();
-        $this->givenLink('christallisme', 4242);
-
-        $this->given($this->announcement());
-        $this->given($this->message(4242, 'Не моё, но досмотрел.', replyTo: self::STALKER_ANNOUNCEMENT));
-
-        $console = $this->console(new FixedVerdicts([321 => new Verdict(false, null)]));
-
-        self::assertSame(Command::SUCCESS, $console->execute([]));
-        self::assertNotNull($this->reviews->find('stalker', 'christallisme'));
     }
 
     public function testAnUnmatchedMessageIsOfferedForAManualChoice(): void
@@ -250,10 +214,9 @@ final class ImportReviewsCommandTest extends IntegrationTestCase
         $this->givenClub();
         $this->givenLink('christallisme', 4242);
 
-        $this->given($this->announcement());
-        $this->given($this->message(4242, 'Первый заход.', replyTo: self::STALKER_ANNOUNCEMENT));
+        $this->given($this->message(4242, 'Первый заход.'));
 
-        self::assertSame(Command::SUCCESS, $this->console()->execute([]));
+        $this->importAsStalker();
 
         $second = $this->console();
         self::assertSame(Command::SUCCESS, $second->execute([]));
@@ -265,12 +228,11 @@ final class ImportReviewsCommandTest extends IntegrationTestCase
         $this->givenClub();
         $this->givenLink('christallisme', 4242);
 
-        $this->given($this->announcement());
-        $this->given($this->message(4242, 'Первый заход.', replyTo: self::STALKER_ANNOUNCEMENT));
-        self::assertSame(Command::SUCCESS, $this->console()->execute([]));
+        $this->given($this->message(4242, 'Первый заход.'));
+        $this->importAsStalker();
 
-        $this->given($this->message(4242, 'Первый заход. Дополню: финал вытягивает.', replyTo: self::STALKER_ANNOUNCEMENT, kind: MessageKind::Edited, updateId: 999_999));
-        self::assertSame(Command::SUCCESS, $this->console()->execute([]));
+        $this->given($this->message(4242, 'Первый заход. Дополню: финал вытягивает.', kind: MessageKind::Edited, updateId: 999_999));
+        $this->importAsStalker();
 
         self::assertSame('Первый заход. Дополню: финал вытягивает.', $this->reviews->find('stalker', 'christallisme')?->body);
     }
@@ -303,10 +265,10 @@ final class ImportReviewsCommandTest extends IntegrationTestCase
         $this->givenClub();
         $this->givenLink('christallisme', 4242);
 
-        $this->given($this->announcement());
-        $this->given($this->message(4242, 'Отзыв, который не должен сохраниться.', replyTo: self::STALKER_ANNOUNCEMENT));
+        $this->given($this->message(4242, 'Отзыв, который не должен сохраниться.'));
 
-        $console = $this->console();
+        $console = $this->console(new FixedVerdicts([321 => new Verdict(true, 'stalker')]));
+        $console->setInputs(['']);
 
         self::assertSame(Command::SUCCESS, $console->execute(['--dry-run' => true]));
         self::assertSame([], $this->reviews->all());
@@ -331,19 +293,12 @@ final class ImportReviewsCommandTest extends IntegrationTestCase
         new MessageLog($this->dir)->append($message);
     }
 
-    private function announcement(string $slug = 'stalker', int $messageId = self::STALKER_ANNOUNCEMENT): CapturedMessage
+    private function importAsStalker(): void
     {
-        return new CapturedMessage(
-            MessageKind::Pin,
-            $messageId,
-            -100,
-            $messageId,
-            1_789_038_000,
-            1,
-            'wollkey',
-            'На этой неделе смотрим '.$slug,
-            ['https://letterboxd.com/film/'.$slug.'/'],
-        );
+        $console = $this->console(new FixedVerdicts([321 => new Verdict(true, 'stalker')]));
+        $console->setInputs(['']);
+
+        self::assertSame(Command::SUCCESS, $console->execute([]));
     }
 
     /**

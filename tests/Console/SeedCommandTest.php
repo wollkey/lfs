@@ -162,18 +162,34 @@ final class SeedCommandTest extends IntegrationTestCase
         self::assertStringContainsString('picked by wollkey', $console->getDisplay());
     }
 
-    public function testPickerSkipsAMemberWhoAlreadyTookTheirTurnOutOfOrder(): void
+    public function testTheQueueGoesOnFromTheLastPickerPastThoseWhoMissedTheirTurn(): void
     {
-        $this->givenMembers('lenka_penka', 'christallisme', 'wollkey', 'psy667');
-        $this->givenRoundFilm(6, 'city-lights', 1, 'lenka_penka');
-        $this->givenRoundFilm(6, 'stalker', 2, 'wollkey');
-        $this->givenPoster('city-lights');
-        $this->givenPoster('stalker');
+        $this->givenMembers('lenka_penka', 'al1vka', 'atomic_rage', 'vans_von_trier');
+        $this->givenRoundFilm(7, 'jaws', 1, 'lenka_penka');
+        $this->givenRoundFilm(7, 'naked-gun', 2, 'atomic_rage');
+        $this->givenPoster('jaws');
+        $this->givenPoster('naked-gun');
         $this->givenFriendsPage('drive-2011');
 
         $this->console()->execute(['html-dir' => $this->htmlDir]);
 
-        self::assertSame('christallisme', $this->slot('drive-2011')[2]);
+        self::assertSame('vans_von_trier', $this->slot('drive-2011')[2]);
+    }
+
+    public function testThoseWhoMissedTheirTurnPickAtTheEndOfTheRound(): void
+    {
+        $this->givenMembers('lenka_penka', 'al1vka', 'atomic_rage', 'vans_von_trier');
+        $this->givenRoundFilm(7, 'jaws', 1, 'lenka_penka');
+        $this->givenRoundFilm(7, 'naked-gun', 2, 'atomic_rage');
+        $this->givenRoundFilm(7, 'persona', 3, 'vans_von_trier');
+        $this->givenPoster('jaws');
+        $this->givenPoster('naked-gun');
+        $this->givenPoster('persona');
+        $this->givenFriendsPage('drive-2011');
+
+        $this->console()->execute(['html-dir' => $this->htmlDir]);
+
+        self::assertSame([7, 4, 'al1vka', $this->thisMonday()], $this->slot('drive-2011'));
     }
 
     public function testFormerMembersAreOutOfTheRotation(): void

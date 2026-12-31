@@ -48,27 +48,6 @@ final readonly class RoundRepository
         ]);
     }
 
-    public function linkAnnouncement(string $filmSlug, int $messageId): void
-    {
-        $stmt = $this->pdo->prepare(
-            'UPDATE round_films SET announcement_message_id = :message WHERE film_slug = :film',
-        );
-        $stmt->execute(['message' => $messageId, 'film' => $filmSlug]);
-    }
-
-    /**
-     * @return array<int, string>
-     */
-    public function announcements(): array
-    {
-        $map = [];
-        foreach ($this->pdo->query('SELECT announcement_message_id, film_slug FROM round_films WHERE announcement_message_id IS NOT NULL') as $row) {
-            $map[(int) $row['announcement_message_id']] = (string) $row['film_slug'];
-        }
-
-        return $map;
-    }
-
     /**
      * @return array<string, string> slug => pick date, newest first
      */
@@ -80,18 +59,6 @@ final readonly class RoundRepository
         }
 
         return $picks;
-    }
-
-    public function filmAnnouncedIn(int $messageId): ?string
-    {
-        $stmt = $this->pdo->prepare(
-            'SELECT film_slug FROM round_films WHERE announcement_message_id = :message LIMIT 1',
-        );
-        $stmt->execute(['message' => $messageId]);
-
-        $slug = $stmt->fetchColumn();
-
-        return $slug === false ? null : (string) $slug;
     }
 
     public function setPicker(int $round, string $filmSlug, string $username): void
@@ -110,6 +77,26 @@ final readonly class RoundRepository
         );
 
         $stmt->execute(['round' => $round, 'film' => $filmSlug]);
+    }
+
+    /**
+     * @return array{round: int, slug: string, title: string, picker: ?string}|null
+     */
+    public function latestFilm(): ?array
+    {
+        $row = $this->pdo->query(<<<SQL
+                SELECT rf.round_number AS round, rf.film_slug AS slug, f.title, rf.picked_by AS picker
+                FROM round_films rf
+                JOIN films f ON f.slug = rf.film_slug
+                ORDER BY rf.round_number DESC, rf.position DESC LIMIT 1
+            SQL)->fetch();
+
+        return $row === false ? null : [
+            'round' => (int) $row['round'],
+            'slug' => (string) $row['slug'],
+            'title' => (string) $row['title'],
+            'picker' => $row['picker'],
+        ];
     }
 
     /**
@@ -213,7 +200,7 @@ final readonly class RoundRepository
     public function pickersIn(int $round): array
     {
         $stmt = $this->pdo->prepare(
-            'SELECT DISTINCT picked_by FROM round_films WHERE round_number = :round AND picked_by IS NOT NULL',
+            'SELECT picked_by FROM round_films WHERE round_number = :round AND picked_by IS NOT NULL GROUP BY picked_by ORDER BY MAX(position)',
         );
         $stmt->execute(['round' => $round]);
 

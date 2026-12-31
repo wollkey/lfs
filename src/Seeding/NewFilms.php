@@ -91,14 +91,12 @@ final readonly class NewFilms
 
     private function nextPicker(int $round): ?string
     {
-        $taken = array_flip($this->rounds->pickersIn($round));
+        $queue = array_column($this->members->rotation(), 'username');
+        $picked = array_values(array_intersect($this->rounds->pickersIn($round), $queue));
 
-        foreach ($this->members->rotation() as $member) {
-            if (!isset($taken[$member->username])) {
-                return $member->username;
-            }
-        }
+        $afterLastPicker = $picked === [] ? 0 : (int) array_search(array_last($picked), $queue, true) + 1;
+        $upcoming = [...array_slice($queue, $afterLastPicker), ...array_slice($queue, 0, $afterLastPicker)];
 
-        return null;
+        return array_first(array_diff($upcoming, $picked));
     }
 }

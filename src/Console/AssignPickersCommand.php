@@ -11,7 +11,7 @@ use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Style\SymfonyStyle;
 
-#[AsCommand(name: 'rounds:pick', description: 'Assign film pickers interactively for films that have none.')]
+#[AsCommand(name: 'rounds:pick', description: 'Assign pickers to films that have none; when all have one, correct the newest film.')]
 final class AssignPickersCommand extends Command
 {
     private const string EXTERNAL = '— mark as external (never ask again)';
@@ -26,18 +26,16 @@ final class AssignPickersCommand extends Command
 
     public function __invoke(SymfonyStyle $io): int
     {
-        $films = $this->rounds->filmsWithoutPicker();
-        if ($films === []) {
-            $io->success('Every film already has a picker. Nothing to assign.');
-
-            return Command::SUCCESS;
-        }
-
         $usernameByLabel = $this->activeMemberLabels();
         if ($usernameByLabel === []) {
             $io->error('No active members in the database.');
 
             return Command::FAILURE;
+        }
+
+        $films = $this->rounds->filmsWithoutPicker();
+        if ($films === []) {
+            return $this->correctNewestFilm($io, $usernameByLabel);
         }
 
         $choices = [...array_keys($usernameByLabel), self::EXTERNAL, self::SKIP];
@@ -67,6 +65,36 @@ final class AssignPickersCommand extends Command
         }
 
         $io->success(sprintf('Assigned %d picker(s), marked %d external.', $assigned, $external));
+
+        return Command::SUCCESS;
+    }
+
+    /**
+     * @param array<string, string> $usernameByLabel
+     */
+    private function correctNewestFilm(SymfonyStyle $io, array $usernameByLabel): int
+    {
+        $film = $this->rounds->latestFilm();
+        if ($film === null || $film['picker'] === null) {
+            $io->success('Every film already has a picker. Nothing to assign.');
+
+            return Command::SUCCESS;
+        }
+
+        $choice = $io->choice(
+            sprintf('Who picked "%s"?', $film['title']),
+            array_keys($usernameByLabel),
+            array_search($film['picker'], $usernameByLabel, true) ?: null,
+        );
+
+        if ($usernameByLabel[$choice] === $film['picker']) {
+            $io->success('Nothing changed.');
+
+            return Command::SUCCESS;
+        }
+
+        $this->rounds->setPicker($film['round'], $film['slug'], $usernameByLabel[$choice]);
+        $io->success(sprintf('"%s" is picked by %s now.', $film['title'], $choice));
 
         return Command::SUCCESS;
     }

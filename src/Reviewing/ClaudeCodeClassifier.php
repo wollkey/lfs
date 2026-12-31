@@ -10,6 +10,7 @@ use App\Telegram\Inbox\CapturedMessage;
 final readonly class ClaudeCodeClassifier implements Classifier
 {
     public const int BATCH = 50;
+    private const int REPLY_PREVIEW = 200;
 
     public function __construct(
         private string $binary = 'claude',
@@ -41,7 +42,15 @@ final readonly class ClaudeCodeClassifier implements Classifier
 
         $blocks = [];
         foreach ($messages as $message) {
-            $blocks[] = sprintf("[%d]\n%s", $message->messageId, $message->text);
+            $context = '';
+            if ($message->replyToText !== null) {
+                $context .= "\n(ответ на сообщение: «".mb_substr($message->replyToText, 0, self::REPLY_PREVIEW).'»)';
+            }
+            $links = array_unique([...$message->urls, ...$message->replyToUrls]);
+            if ($links !== []) {
+                $context .= "\n(ссылки: ".implode(' ', $links).')';
+            }
+            $blocks[] = sprintf("[%d]%s\n%s", $message->messageId, $context, $message->text);
         }
         $messagesText = implode("\n---\n", $blocks);
 
@@ -50,8 +59,12 @@ final readonly class ClaudeCodeClassifier implements Classifier
             отзыв ли это о фильме, и если да — о каком фильме из каталога.
 
             Отзыв — это личное впечатление о фильме: понравилось или нет, мысли о нём,
-            оценка. Отзыв бывает и в одно предложение. Организационные сообщения, шутки,
-            обсуждение расписания и реплики в споре отзывами не считаются.
+            оценка. Отзыв бывает и в одно предложение. Организационные сообщения, анонсы
+            фильма недели, напоминания об обсуждении, шутки, обсуждение расписания
+            и реплики в споре отзывами не считаются, даже если в них есть ссылка на фильм.
+
+            В скобках после номера бывает контекст: на что отвечали и какие были ссылки.
+            Это подсказка, о каком фильме речь, а не часть самого сообщения.
 
             Каталог хранит названия на языке оригинала, а участники пишут русские
             прокатные: «Чужой» — это Alien, «Космическая одиссея» — 2001: A Space

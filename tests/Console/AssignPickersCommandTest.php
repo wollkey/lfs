@@ -47,10 +47,38 @@ final class AssignPickersCommandTest extends IntegrationTestCase
         self::assertSame('later', $remaining[0]['slug']);
     }
 
-    private function givenRoundFilm(string $slug, int $position): void
+    public function testCorrectsThePickerOfTheNewestFilmOnceEveryFilmHasOne(): void
+    {
+        $this->givenMembers('al1vka', 'atomic_rage', 'wollkey');
+        $this->givenRound(1);
+        $this->givenRoundFilm('paper-moon', 1, 'wollkey');
+        $this->givenRoundFilm('naked-gun', 2, 'al1vka');
+
+        $console = $this->console();
+        $console->setInputs(['Atomic_rage (@atomic_rage)']);
+
+        self::assertSame(Command::SUCCESS, $console->execute([]));
+        self::assertSame('atomic_rage', $this->pickedBy('naked-gun'));
+        self::assertSame('wollkey', $this->pickedBy('paper-moon'));
+    }
+
+    public function testEnterKeepsThePickerOfTheNewestFilm(): void
+    {
+        $this->givenMembers('al1vka', 'atomic_rage');
+        $this->givenRound(1);
+        $this->givenRoundFilm('naked-gun', 1, 'atomic_rage');
+
+        $console = $this->console();
+        $console->setInputs(['']);
+
+        self::assertSame(Command::SUCCESS, $console->execute([]));
+        self::assertSame('atomic_rage', $this->pickedBy('naked-gun'));
+    }
+
+    private function givenRoundFilm(string $slug, int $position, ?string $pickedBy = null): void
     {
         $this->films->save(new Film($slug, ucfirst($slug)));
-        $this->rounds->addFilm(1, $slug, null, $position, '2025-01-06');
+        $this->rounds->addFilm(1, $slug, $pickedBy, $position, '2025-01-06');
     }
 
     private function pickedBy(string $slug): ?string

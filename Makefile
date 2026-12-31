@@ -135,7 +135,7 @@ prune-updates: ## Drop closed months of the capture log from production
 	@echo -e "$(GREEN)✓ Closed months dropped from production$(RESET)"
 .PHONY: prune-updates
 
-pick: ## Assign film pickers interactively (films without a picker)
+pick: ## Say who picked a film: those without a picker, otherwise the newest one
 	@$(CONSOLE_TTY) rounds:pick
 .PHONY: pick
 

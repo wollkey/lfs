@@ -11,11 +11,8 @@ use App\Persistence\FilmRepository;
 use App\Persistence\MemberRepository;
 use App\Persistence\ReviewRepository;
 use App\Persistence\RoundRepository;
-use App\Reviewing\Candidate;
 use App\Reviewing\Classifier;
 use App\Reviewing\Exception\ClassifierException;
-use App\Reviewing\MatchedBy;
-use App\Reviewing\Matcher;
 use App\Reviewing\Verdict;
 use App\Reviewing\Watermark;
 use App\Telegram\Inbox\CapturedMessage;
@@ -63,59 +60,52 @@ final class ImportReviewsCommand extends Command
             return Command::SUCCESS;
         }
 
-        $pinned = $this->linkAnnouncements($io, $messages, $dryRun);
-        $written = $this->onlyWritten($messages);
-
         $titles = $this->filmTitles();
-        $matcher = new Matcher(array_replace($this->rounds->announcements(), $pinned), $titles);
         $stored = $this->reviews->byTelegramMessage();
         $memberByTelegramId = $this->members->byTelegramId();
         $seen = $all ? 0 : $this->watermark->value();
 
-        $candidates = [];
-        foreach ($written as $message) {
+        $unread = [];
+        foreach ($this->onlyWritten($messages) as $message) {
             $known = $stored[$message->messageId] ?? null;
             if ($message->updateId <= $seen || ($known !== null && $known->body === $message->text)) {
                 continue;
             }
 
-            $candidates[] = $matcher->match($message);
+            $unread[] = $message;
         }
 
-        $verdicts = $this->readMinds($io, $candidates, $titles);
+        $verdicts = $this->readMinds($io, $unread, $titles);
 
         $imported = 0;
         $skipped = 0;
         $chatter = 0;
-        foreach ($candidates as $candidate) {
-            $message = $candidate->message;
+        foreach ($unread as $message) {
             $verdict = $verdicts[$message->messageId] ?? null;
 
-            if (!$askAll && self::isChatter($candidate, $verdict)) {
+            if (!$askAll && $verdict?->isReview === false) {
                 ++$chatter;
                 continue;
             }
 
-            $known = $stored[$message->messageId] ?? null;
+            $username = $this->resolveMember($io, $message, $memberByTelegramId, $dryRun);
+            $slug = $username === null ? null : $this->resolveFilm($io, $message, $username, $titles, $verdict);
 
-            $candidate = $this->resolveMember($io, $candidate, $memberByTelegramId, $dryRun);
-            $candidate = $this->resolveFilm($io, $candidate, $titles, $verdict);
-
-            if (!$candidate->isComplete()) {
+            if ($username === null || $slug === null) {
                 ++$skipped;
                 continue;
             }
 
             if (!$dryRun) {
-                $this->reviews->save($this->toReview($candidate, $verdict));
+                $this->reviews->save($this->toReview($message, $slug, $username, $verdict));
             }
             ++$imported;
 
             $io->writeln(sprintf(
                 '  <info>%s</info> %s → %s',
-                $known === null ? '+' : '~',
-                $titles[$candidate->filmSlug] ?? $candidate->filmSlug,
-                $candidate->memberUsername,
+                isset($stored[$message->messageId]) ? '~' : '+',
+                $titles[$slug],
+                $username,
             ));
         }
 
@@ -126,51 +116,14 @@ final class ImportReviewsCommand extends Command
         }
 
         $io->success(sprintf(
-            '%s: отзывов %d, отсеяно моделью %d, пропущено %d, анонсов привязано %d.',
+            '%s: отзывов %d, отсеяно моделью %d, пропущено %d.',
             $dryRun ? 'Пробный прогон' : 'Готово',
             $imported,
             $chatter,
             $skipped,
-            count($pinned),
         ));
 
         return Command::SUCCESS;
-    }
-
-    private static function isChatter(Candidate $candidate, ?Verdict $verdict): bool
-    {
-        return $candidate->filmSlug === null && $verdict !== null && !$verdict->isReview;
-    }
-
-    /**
-     * @param list<CapturedMessage> $messages
-     *
-     * @return array<int, string>
-     */
-    private function linkAnnouncements(SymfonyStyle $io, array $messages, bool $dryRun): array
-    {
-        $linked = [];
-        foreach ($messages as $message) {
-            if ($message->kind !== MessageKind::Pin) {
-                continue;
-            }
-
-            foreach ($message->urls as $url) {
-                $slug = Matcher::slugIn($url);
-                if ($slug === null || $this->films->find($slug) === null) {
-                    continue;
-                }
-
-                if (!$dryRun) {
-                    $this->rounds->linkAnnouncement($slug, $message->messageId);
-                }
-                $linked[$message->messageId] = $slug;
-                $io->writeln(sprintf('  <comment>анонс</comment> %s → сообщение %d', $slug, $message->messageId));
-                break;
-            }
-        }
-
-        return $linked;
     }
 
     /**
@@ -198,28 +151,28 @@ final class ImportReviewsCommand extends Command
     /**
      * @param array<int, string> $memberByTelegramId
      */
-    private function resolveMember(SymfonyStyle $io, Candidate $candidate, array &$memberByTelegramId, bool $dryRun): Candidate
+    private function resolveMember(SymfonyStyle $io, CapturedMessage $message, array &$memberByTelegramId, bool $dryRun): ?string
     {
-        $authorId = $candidate->message->authorId;
+        $authorId = $message->authorId;
         if ($authorId === null) {
-            return $candidate;
+            return null;
         }
 
         if (isset($memberByTelegramId[$authorId])) {
-            return $candidate->withMember($memberByTelegramId[$authorId]);
+            return $memberByTelegramId[$authorId];
         }
 
         $io->section(sprintf(
             'Незнакомый автор: %s (id %d)',
-            $candidate->message->authorUsername ?? 'без username',
+            $message->authorUsername ?? 'без username',
             $authorId,
         ));
-        $io->writeln($this->preview($candidate->message->text));
+        $io->writeln($this->preview($message->text));
 
         $labels = $this->memberLabels();
         $choice = $io->choice('Кто это?', [...array_keys($labels), self::SKIP], self::SKIP);
         if ($choice === self::SKIP) {
-            return $candidate;
+            return null;
         }
 
         $memberByTelegramId[$authorId] = $labels[$choice];
@@ -227,23 +180,18 @@ final class ImportReviewsCommand extends Command
             $this->members->linkTelegram($labels[$choice], $authorId);
         }
 
-        return $candidate->withMember($labels[$choice]);
+        return $labels[$choice];
     }
 
     /**
-     * @param list<Candidate>       $candidates
+     * @param list<CapturedMessage> $messages
      * @param array<string, string> $titles
      *
      * @return array<int, Verdict>
      */
-    private function readMinds(SymfonyStyle $io, array $candidates, array $titles): array
+    private function readMinds(SymfonyStyle $io, array $messages, array $titles): array
     {
-        $unresolved = array_values(array_map(
-            static fn (Candidate $c): CapturedMessage => $c->message,
-            array_filter($candidates, static fn (Candidate $c): bool => $c->filmSlug === null),
-        ));
-
-        if ($this->classifier === null || $unresolved === []) {
+        if ($this->classifier === null || $messages === []) {
             return [];
         }
 
@@ -252,10 +200,10 @@ final class ImportReviewsCommand extends Command
             $catalogue[$slug] = ($titles[$slug] ?? $slug).' — '.$when;
         }
 
-        $io->writeln(sprintf('  <comment>читаю %d сообщений, это займёт несколько минут…</comment>', count($unresolved)));
+        $io->writeln(sprintf('  <comment>читаю %d сообщений, это займёт несколько минут…</comment>', count($messages)));
 
         try {
-            return $this->classifier->classify($unresolved, $catalogue);
+            return $this->classifier->classify($messages, $catalogue);
         } catch (ClassifierException $e) {
             $io->warning('Классификатор недоступен, разбираем вручную: '.$e->getMessage());
 
@@ -266,14 +214,10 @@ final class ImportReviewsCommand extends Command
     /**
      * @param array<string, string> $titles
      */
-    private function resolveFilm(SymfonyStyle $io, Candidate $candidate, array $titles, ?Verdict $verdict): Candidate
+    private function resolveFilm(SymfonyStyle $io, CapturedMessage $message, string $username, array $titles, ?Verdict $verdict): ?string
     {
-        if ($candidate->filmSlug !== null || $candidate->memberUsername === null) {
-            return $candidate;
-        }
-
-        $io->section(sprintf('Отзыв от %s, фильм неизвестен', $candidate->memberUsername));
-        $io->writeln($this->preview($candidate->message->text));
+        $io->section(sprintf('Отзыв от %s', $username));
+        $io->writeln($this->preview($message->text));
 
         $recent = [];
         foreach (array_slice($this->rounds->picksNewestFirst(), 0, 12, true) as $slug => $when) {
@@ -288,22 +232,19 @@ final class ImportReviewsCommand extends Command
         }
 
         $choice = $io->choice('Какой фильм?', [...array_keys($recent), self::NOT_A_REVIEW], $default);
-        if ($choice === self::NOT_A_REVIEW) {
-            return $candidate;
-        }
 
-        return $candidate->withFilm($recent[$choice], MatchedBy::Model);
+        return $recent[$choice] ?? null;
     }
 
-    private function toReview(Candidate $candidate, ?Verdict $verdict): Review
+    private function toReview(CapturedMessage $message, string $slug, string $username, ?Verdict $verdict): Review
     {
         return new Review(
-            (string) $candidate->filmSlug,
-            (string) $candidate->memberUsername,
-            self::withoutTitleLine($candidate->message->text, $verdict !== null && $verdict->startsWithTitle),
-            gmdate('Y-m-d', $candidate->message->date),
+            $slug,
+            $username,
+            self::withoutTitleLine($message->text, $verdict !== null && $verdict->startsWithTitle),
+            gmdate('Y-m-d', $message->date),
             ReviewSource::Telegram,
-            $candidate->message->messageId,
+            $message->messageId,
         );
     }
 

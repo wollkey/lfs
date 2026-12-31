@@ -70,6 +70,28 @@ final class ClaudeCodeClassifierTest extends TestCase
         self::assertStringContainsString('Не зашло совсем.', $prompt);
     }
 
+    public function testThePromptTellsWhatTheMessageAnswersAndLinksTo(): void
+    {
+        $prompt = ClaudeCodeClassifier::prompt(
+            [new CapturedMessage(
+                MessageKind::Message,
+                1,
+                -100,
+                321,
+                1_789_041_600,
+                4242,
+                'christallisme',
+                'Не зашло совсем.',
+                replyToText: 'На этой неделе смотрим Чужого',
+                replyToUrls: ['https://letterboxd.com/film/alien/'],
+            )],
+            ['alien' => 'Alien — круг 6, 2026-09-08'],
+        );
+
+        self::assertStringContainsString('(ответ на сообщение: «На этой неделе смотрим Чужого»)', $prompt);
+        self::assertStringContainsString('(ссылки: https://letterboxd.com/film/alien/)', $prompt);
+    }
+
     private function message(int $messageId, string $text): CapturedMessage
     {
         return new CapturedMessage(
