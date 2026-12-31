@@ -136,7 +136,7 @@ final class MessagesTest extends IntegrationTestCase
         self::assertNotNull($post);
         self::assertSame(['/posters/oldie.jpg'], $post->images);
         self::assertStringContainsString('Год назад в этот день', (string) $post->intro);
-        self::assertStringContainsString('<b><a href="https://lfs.wollkey.ru/films/oldie">Oldie</a></b> - 7.5 (2 оценок)', (string) $post->intro);
+        self::assertStringContainsString('<b><a href="https://lfs.wollkey.ru/films/oldie">Oldie</a></b> - 7.5 (2 оценки)', (string) $post->intro);
     }
 
     public function testFlashbackReturnsNullWhenNothingWatchedThatWeek(): void

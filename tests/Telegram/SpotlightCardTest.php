@@ -21,7 +21,6 @@ final class SpotlightCardTest extends TestCase
         self::assertStringStartsWith('<svg', $svg);
         self::assertStringContainsString('НЕДЕЛЯ СЛАВЫ', $svg);
         self::assertStringContainsString('АЛИНА Ф.', $svg);
-        self::assertStringContainsString('ВЫБОР НЕДЕЛИ', $svg);
         self::assertStringContainsString('The Day After Tomorrow', $svg);
     }
 
@@ -30,8 +29,8 @@ final class SpotlightCardTest extends TestCase
         $short = new SpotlightCard()->render($this->post('Лена', 'Stalker'));
         $long = new SpotlightCard()->render($this->post('Константин Константинопольский', 'Stalker'));
 
-        self::assertStringContainsString('font-size="150"', $short);
-        self::assertStringNotContainsString('font-size="150"', $long);
+        self::assertStringContainsString('font-size="180"', $short);
+        self::assertStringNotContainsString('font-size="180"', $long);
     }
 
     public function testEscapesXmlSpecialCharacters(): void

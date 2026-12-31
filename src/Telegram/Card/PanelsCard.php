@@ -9,34 +9,42 @@ use App\Telegram\Post;
 
 final readonly class PanelsCard
 {
-    private const int PANEL_HEIGHT = 104;
-    private const int PANEL_STRIDE = 120;
+    private const int HERO = 440;
+    private const int HEADER = 220;
+    private const int BAND = 236;
+    private const int BAND_GAP = 8;
+    private const int ROW = 128;
+    private const int BOTTOM = 28;
+    private const int RIGHT = CardChrome::WIDTH - CardChrome::MARGIN;
+    private const int VALUE_WIDTH = 240;
 
     public function __construct(
         private CardChrome $chrome = new CardChrome(),
     ) {
     }
 
-    public function render(Post $post, string $tagline = 'LAST FRAME SOCIETY · ИТОГИ КРУГА'): string
+    public function render(Post $post): string
     {
         $rows = $post->table !== null ? $post->table->rows : [];
-        $top = $post->intro !== null ? 300 : 256;
-        $height = $top + count($rows) * self::PANEL_STRIDE + 48;
+        $still = $post->images[0] ?? null;
+        [$label, $title] = $this->chrome->heading($post->title);
+
+        $banded = $still === null;
+        $top = $banded ? self::HEADER : self::HERO;
+        $stride = $banded ? self::BAND + self::BAND_GAP : self::ROW;
 
         $parts = [
-            $this->chrome->open($height),
-            $this->chrome->header($post->title),
+            $this->chrome->open($top + count($rows) * $stride + ($banded ? -self::BAND_GAP : self::BOTTOM)),
+            $banded ? '' : $this->chrome->hero($still, self::HERO),
+            $this->chrome->masthead($label),
+            $this->chrome->line(CardChrome::MARGIN - 2, $top - 44, 84, CardChrome::TEXT, 600, $title, self::RIGHT - CardChrome::MARGIN),
         ];
 
-        if ($post->intro !== null) {
-            $parts[] = $this->chrome->text(CardChrome::WIDTH / 2, 244, 26, CardChrome::MUTED, 'middle', CardChrome::OSWALD, 400, $post->intro, 'letter-spacing="1"');
-        }
-
         foreach ($rows as $index => $row) {
-            $parts[] = $this->panel($index, $row, $top);
+            $y = $top + $index * $stride;
+            $parts[] = $banded ? $this->band($row, $y) : $this->row($index, $row, $y);
         }
 
-        $parts[] = $this->chrome->footer($height, $tagline);
         $parts[] = $this->chrome->close();
 
         return implode("\n", $parts);
@@ -45,75 +53,31 @@ final readonly class PanelsCard
     /**
      * @param list<Cell> $row
      */
-    private function panel(int $index, array $row, int $top): string
+    private function band(array $row, int $top): string
     {
-        $y = $top + $index * self::PANEL_STRIDE;
-        $left = CardChrome::MARGIN + 32;
-
-        $frame = sprintf(
-            '<rect x="%d" y="%d" width="%d" height="%d" rx="16" fill="%s" stroke="%s"/>',
-            CardChrome::MARGIN,
-            $y,
-            CardChrome::WIDTH - 2 * CardChrome::MARGIN,
-            self::PANEL_HEIGHT,
-            CardChrome::PANEL,
-            CardChrome::BORDER,
-        );
-
-        $label = $this->chrome->text($left, $y + 36, 20, CardChrome::MUTED, 'start', CardChrome::OSWALD, 600, mb_strtoupper($row[0]->text), 'letter-spacing="1"');
-
-        if (count($row) >= 3) {
-            return $frame.$label.$this->award($row, $index, $y, $left);
-        }
-
-        return $frame.$label.$this->tile($row, $y, $left);
+        return $this->chrome->photo($row[1]->image, 0, $top, CardChrome::WIDTH, self::BAND)
+            .sprintf('<rect y="%d" width="%d" height="%d" fill="url(#band)"/>', $top, CardChrome::WIDTH, self::BAND)
+            .$this->award($row, $top + 96, 48, CardChrome::TEXT);
     }
 
     /**
      * @param list<Cell> $row
      */
-    private function award(array $row, int $index, int $y, int $left): string
+    private function row(int $index, array $row, int $top): string
     {
-        $valueLeft = CardChrome::WIDTH - CardChrome::MARGIN - 32;
-        $value = $row[2]->text;
-
-        $primary = $this->clip(
-            $this->chrome->text($left, $y + 78, 34, CardChrome::TEXT, 'start', CardChrome::OSWALD, 500, $row[1]->text),
-            $left,
-            $y,
-            CardChrome::WIDTH - CardChrome::MARGIN - 32 - 240 - $left,
-            self::PANEL_HEIGHT,
-            $index,
-        );
-
-        if ($value === '') {
-            return $primary;
-        }
-
-        return $primary.$this->chrome->text($valueLeft, $y + 74, 42, CardChrome::ACCENT, 'end', CardChrome::OSWALD, 600, $value);
+        return ($index > 0 ? $this->chrome->rule($top) : '').$this->award($row, $top + 46, 38, CardChrome::MUTED);
     }
 
     /**
      * @param list<Cell> $row
      */
-    private function tile(array $row, int $y, int $left): string
+    private function award(array $row, int $baseline, int $size, string $labelFill): string
     {
-        return $this->chrome->text($left, $y + 84, 52, CardChrome::ACCENT, 'start', CardChrome::OSWALD, 600, $row[1]->text);
-    }
+        [$label, $winner, $value] = $row;
+        $width = self::RIGHT - CardChrome::MARGIN - ($value->text === '' ? 0 : self::VALUE_WIDTH);
 
-    private function clip(string $inner, int $x, int $y, int $width, int $height, int $index): string
-    {
-        $id = 'panel'.$index;
-
-        return sprintf(
-            '<clipPath id="%s"><rect x="%d" y="%d" width="%d" height="%d"/></clipPath>'
-            .'<g clip-path="url(#%1$s)">%s</g>',
-            $id,
-            $x,
-            $y,
-            $width,
-            $height,
-            $inner,
-        );
+        return $this->chrome->text(CardChrome::MARGIN, $baseline, 21, $labelFill, 'start', CardChrome::OSWALD, 500, $label->text, 'letter-spacing="1"')
+            .$this->chrome->line(CardChrome::MARGIN, $baseline + $size + 10, $size, CardChrome::TEXT, 600, $winner->text, $width)
+            .$this->chrome->text(self::RIGHT, $baseline + $size + 10, $size, CardChrome::ACCENT, 'end', CardChrome::OSWALD, 600, $value->text);
     }
 }

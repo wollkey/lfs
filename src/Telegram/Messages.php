@@ -100,13 +100,13 @@ final readonly class Messages
         foreach ($films as $index => $film) {
             $rows[] = [
                 new Cell((string) ($index + 1)),
-                new Cell($film->title),
+                new Cell($film->title, image: $this->thumbnail($film->slug)),
                 new Cell($this->rating($film->average)),
-                new Cell((string) $film->votes),
+                new Cell($this->ratingsCount($film->votes)),
             ];
         }
 
-        return new Post($title, new Table(['№', 'Фильм', 'Рейтинг', 'Оценок'], $rows));
+        return new Post($title, new Table(['№', 'Фильм', 'Рейтинг', 'Оценок'], $rows), images: [$this->still($films[0]->slug)]);
     }
 
     public function flashback(?\DateTimeImmutable $now = null): ?Post
@@ -126,7 +126,7 @@ final readonly class Messages
         $lines = ['<b>🕰 Год назад в этот день</b>', ''];
         foreach ($films as $film) {
             $images[] = $this->poster($film->slug);
-            $lines[] = sprintf('%s - %s (%d оценок)', $this->filmLink($film->slug, $film->title), $this->rating($film->average), $film->votes);
+            $lines[] = sprintf('%s - %s (%s)', $this->filmLink($film->slug, $film->title), $this->rating($film->average), $this->ratingsCount($film->votes));
         }
 
         return new Post('🕰 Год назад в этот день', intro: implode("\n", $lines), images: $images);
@@ -179,6 +179,7 @@ final readonly class Messages
             '⭐ Неделя славы',
             new Table([], [[new Cell($s->displayName), new Cell($s->pick->title)]]),
             implode("\n\n", $sections),
+            images: [$this->still($s->pick->slug)],
         );
     }
 
@@ -339,6 +340,43 @@ final readonly class Messages
         return $this->postersDir.'/'.$slug.'.jpg';
     }
 
+    private function still(string $slug): string
+    {
+        $backdrop = $this->postersDir.'/backdrops/'.$slug.'.jpg';
+
+        return is_file($backdrop) ? $backdrop : $this->poster($slug);
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function stillOfPlace(RoundSummary $s, int $place): array
+    {
+        return $s->films === [] ? [] : [$this->still($s->films[min($place, count($s->films)) - 1]->slug)];
+    }
+
+    private function thumbnail(string $slug): string
+    {
+        return $this->postersDir.'/w300/'.$slug.'.jpg';
+    }
+
+    private function ratingsCount(int $ratings): string
+    {
+        return $this->plural($ratings, 'оценка', 'оценки', 'оценок');
+    }
+
+    private function plural(int $count, string $one, string $few, string $many): string
+    {
+        $form = match (true) {
+            $count % 100 >= 11 && $count % 100 <= 14 => $many,
+            $count % 10 === 1 => $one,
+            $count % 10 >= 2 && $count % 10 <= 4 => $few,
+            default => $many,
+        };
+
+        return $count.' '.$form;
+    }
+
     private function filmUrl(string $slug): string
     {
         return $this->siteUrl.'/films/'.rawurlencode($slug);
@@ -363,7 +401,7 @@ final readonly class Messages
             $lines[] = sprintf('⚔️ Больше всего спорили о фильме %s', $this->titles($s->divisive));
         }
         if ($s->mostRatings !== []) {
-            $lines[] = sprintf('👑 Активнее всех: %s (%d оценок)', $this->memberNames($s->mostRatings), $s->mostRatings[0]->ratings);
+            $lines[] = sprintf('👑 Активнее всех: %s (%s)', $this->memberNames($s->mostRatings), $this->ratingsCount($s->mostRatings[0]->ratings));
         }
         if ($s->mostReviews !== []) {
             $lines[] = sprintf('✍️ Больше всех рецензий - %s', $this->memberNames($s->mostReviews));
@@ -398,15 +436,16 @@ final readonly class Messages
         foreach ($s->films as $index => $film) {
             $rows[] = [
                 new Cell((string) ($index + 1)),
-                new Cell($film->title),
+                new Cell($film->title, image: $this->thumbnail($film->slug)),
                 new Cell($this->rating($film->average)),
-                new Cell((string) $film->votes),
+                new Cell($this->ratingsCount($film->votes)),
             ];
         }
 
         return new Post(
             sprintf('Круг %d 🎬 рейтинг фильмов', $s->number),
             new Table(['№', 'Фильм', 'Рейтинг', 'Оценок'], $rows),
+            images: $this->stillOfPlace($s, 1),
         );
     }
 
@@ -418,13 +457,14 @@ final readonly class Messages
                 new Cell((string) ($index + 1)),
                 new Cell($member->displayName),
                 new Cell((string) $member->ratings),
-                new Cell((string) $member->reviews),
+                new Cell($this->plural($member->reviews, 'отзыв', 'отзыва', 'отзывов')),
             ];
         }
 
         return new Post(
             sprintf('Круг %d 👥 активность', $s->number),
             new Table(['№', 'Участник', 'Оценки', 'Отзывы'], $rows),
+            images: $this->stillOfPlace($s, 3),
         );
     }
 
@@ -434,10 +474,10 @@ final readonly class Messages
         $spread = static fn (RatedFilm $f): string => 'разброс '.$f->spread;
 
         $rows = [
-            $this->panel('Лучший фильм', $this->titles($s->best), $this->filmValue($s->best, $average)),
-            $this->panel('Худший фильм', $this->titles($s->worst), $this->filmValue($s->worst, $average)),
-            $this->panel('Самый спорный', $this->titles($s->divisive), $this->filmValue($s->divisive, $spread)),
-            $this->panel('Мнения совпали', $this->titles($s->agreed), $this->filmValue($s->agreed, $spread)),
+            $this->panel('Лучший фильм', $this->titles($s->best), $this->filmValue($s->best, $average), $this->stillOf($s->best)),
+            $this->panel('Худший фильм', $this->titles($s->worst), $this->filmValue($s->worst, $average), $this->stillOf($s->worst)),
+            $this->panel('Самый спорный', $this->titles($s->divisive), $this->filmValue($s->divisive, $spread), $this->stillOf($s->divisive)),
+            $this->panel('Мнения совпали', $this->titles($s->agreed), $this->filmValue($s->agreed, $spread), $this->stillOf($s->agreed)),
         ];
 
         return new Post(
@@ -463,15 +503,16 @@ final readonly class Messages
         return new Post(
             sprintf('Круг %d 🎖️ награды участникам', $s->number),
             new Table([], $rows),
+            images: $this->stillOfPlace($s, 2),
         );
     }
 
     /**
      * @return list<Cell>
      */
-    private function panel(string $label, string $primary, string $value): array
+    private function panel(string $label, string $primary, string $value, ?string $image = null): array
     {
-        return [new Cell($label), new Cell($primary), new Cell($value)];
+        return [new Cell($label), new Cell($primary, image: $image), new Cell($value)];
     }
 
     /**
@@ -480,6 +521,14 @@ final readonly class Messages
     private function titles(array $films): string
     {
         return $films === [] ? '—' : implode(', ', array_map(static fn (RatedFilm $f): string => $f->title, $films));
+    }
+
+    /**
+     * @param RatedFilm[] $films
+     */
+    private function stillOf(array $films): ?string
+    {
+        return $films === [] ? null : $this->still($films[0]->slug);
     }
 
     /**
